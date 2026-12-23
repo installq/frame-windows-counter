@@ -1,0 +1,12 @@
+/build*/
+*.geode
+*.dll
+*.pdb
+*.lib
+*.exp
+/diagnostics/
+/AGENTS.md
+__pycache__/
+*.log
+*.fwmacro.json
+*.fwwindows.json
