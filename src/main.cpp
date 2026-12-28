@@ -56,6 +56,12 @@ $on_mod(Loaded){
     listenForKeybindSettingPresses("stop-analysis",[](Keybind const&,bool down,bool repeat,double){if(down&&!repeat)Engine::get().stop();});
     listenForKeybindSettingPresses("debug-analysis",[](Keybind const&,bool down,bool repeat,double){if(down&&!repeat)Engine::get().toggleDebug();});
     listenForKeybindSettingPresses("record-checkpoint",[](Keybind const&,bool down,bool repeat,double){if(down&&!repeat)Engine::get().requestRecordingCheckpoint();});
+    // Catch the remapped action even when native practice mode is still off.
+    // The UI hook below also handles the vanilla shortcut and on-screen button.
+    KeybindSettingPressedEvent("geode.custom-keybinds","place-checkpoint").listen(
+        [](Keybind const&,bool down,bool repeat,double){
+            if(down&&!repeat)Engine::get().requestRecordingCheckpoint();
+        }).leak();
 }
 $on_game(Exiting){Engine::get().detach(Engine::get().layer);}
 class $modify(FWCScheduler,CCScheduler){
@@ -195,6 +201,14 @@ class $modify(FWCPlayer,PlayerObject){
     }
 };
 class $modify(FWCUI,UILayer){
+    void onCheck(CCObject* sender){
+        auto& engine=Engine::get();
+        if(engine.recording&&engine.currentLayer()&&engine.layer==PlayLayer::get()){
+            engine.requestRecordingCheckpoint();
+            return;
+        }
+        UILayer::onCheck(sender);
+    }
     void onPause(CCObject* sender){
         Engine::get().suppressRecording(true);UILayer::onPause(sender);Engine::get().suppressRecording(false);
     }

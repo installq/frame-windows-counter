@@ -1,3 +1,7 @@
+# v1.59.6
+
+- During macro recording, Place Checkpoint (default Z) and the practice button now queue the same full player snapshot as V. Outside recording the game handles these controls normally.
+
 # v1.59.5
 
 - Temporarily turn off Eclipse Physics Bypass and exposed Geode physics/TPS bypass toggles during recording, playback and all measurements. Restore previous values on stop, completion and scene exit. Leave FPS settings and the macro format alone.

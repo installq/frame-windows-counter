@@ -503,7 +503,7 @@ Result<> Engine::beginRecording(Macro source,fs::path const& path){
     m_profileExplicitlyLoaded=false;m_checkpointRequested=false;m_placingCheckpoint=false;
     m_progressiveReplayMarkers=false;clearReplayStatistics();
     recording=true;m_lastLiveFrame=frame();m_recordSaveCadence.reset(realClock());
-    status="Recording no-CBF macro | V: checkpoint";refreshMarkers();updateStatus();
+    status="Recording no-CBF macro | Place Checkpoint / V: snapshot";refreshMarkers();updateStatus();
     return Ok();
 }
 Macro Engine::recordingSnapshot(bool completed) const{
@@ -540,11 +540,11 @@ void Engine::finishRecordingResume(){
     if(!checkpoint||!trimCheckpoints()){
         stopRecording();status="Could not place the continuation checkpoint";updateStatus();return;
     }
-    status=fmt::format("Recording continued at f{} | V: checkpoint",end);updateStatus();
+    status=fmt::format("Recording continued at f{} | Place Checkpoint / V: snapshot",end);updateStatus();
 }
 void Engine::requestRecordingCheckpoint(){
-    if(!recording||!currentLayer()||layer->m_isPaused||dead(layer))return;
-    m_checkpointRequested=true;status="Recording | custom snapshot checkpoint queued (V)";updateStatus();
+    if(!recording||m_checkpointRequested||m_placingCheckpoint||!currentLayer()||layer->m_isPaused||dead(layer))return;
+    m_checkpointRequested=true;status="Recording | custom snapshot checkpoint queued";updateStatus();
 }
 void Engine::stopRecording(bool completed){
     if(!recording)return;
@@ -1591,7 +1591,7 @@ bool Engine::beforeTick(){
             checkpointCreated(layer,point);
             if(!trimCheckpoints()){stopRecording();status="Custom checkpoint cleanup failed; "+status;updateStatus();return true;}
             log::info("FWC V/custom checkpoint f{}: {} / {} native points; {} cached player pairs; fixed state {} bytes/player",frame(),layer->m_checkpointArray->count(),CheckpointLimit,m_practiceStates.size(),sizeof(PlayerState));
-            status=fmt::format("Recording | custom snapshot f{} | {} / {} checkpoints | V: add",frame(),layer->m_checkpointArray->count(),CheckpointLimit);updateStatus();
+            status=fmt::format("Recording | custom snapshot f{} | {} / {} checkpoints | Place Checkpoint / V: add",frame(),layer->m_checkpointArray->count(),CheckpointLimit);updateStatus();
         }
         m_tickFrame=frame();m_inTick=true;m_inputPhase=InputPhase::TickStart;m_nativeStepCount=0;
         m_lastLiveFrame=m_tickFrame;

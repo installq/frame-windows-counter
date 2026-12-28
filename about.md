@@ -16,7 +16,7 @@ Use the five blue buttons at the top of the pause-menu FW panel to choose:
 
 **F6** starts the selected mode, **F7** stops and saves completed work, and **F8** toggles slow rendered debugging. **Debug Start** runs at 0.5× by default. Accelerated measurement renders by default. Enable **Skip rendering during Run** to skip drawing during accelerated measurement.
 
-While recording, press **V** to place a custom full player snapshot at the next physics boundary. Practice mode is enabled when necessary. The checkpoint stack holds up to 50 points and evicts the oldest unprotected point when full. Place a new V point to capture state missing from an older official checkpoint. Recording autosaves in the background, and Stop or completion flushes the final macro.
+While recording, use **Place Checkpoint** (default **Z**, follows Geode keybinds), the practice checkpoint button or **V** to place a full player snapshot at the next physics boundary. Practice mode is enabled when necessary. The checkpoint stack holds up to 50 points and evicts the oldest unprotected point when full. Place a new V point to capture state missing from an older official checkpoint. Recording autosaves in the background, and Stop or completion flushes the final macro.
 
 The macro list preserves scroll position. **Rename** changes its name, **Duplicate** creates an independent copy, and **Delete** asks for confirmation. Load compatible profiles to resume unfinished measurements; completed inputs save individually. Macro files and profiles for other settings are kept separately.
 
