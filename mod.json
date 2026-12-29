@@ -1,9 +1,9 @@
 {
-    "geode": "5.11.2",
-    "gd": { "win": "2.2081" },
+    "geode": "6.2.0",
+    "gd": { "win": "2.2091" },
     "id": "installb.frame-window-counter",
     "name": "Frame Window Counter",
-    "version": "v1.59.6",
+    "version": "v1.60.1",
     "developer": "installb",
     "description": "Record native 240 Hz macros, measure click/release timing windows with native or CBF physics, and optimize timing with checkpoint retries and resumable progress.",
     "tags": ["gameplay", "utility", "offline"],

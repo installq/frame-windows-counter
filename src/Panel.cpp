@@ -1,3 +1,4 @@
+#include "GeodeFiles.hpp"
 #include "Panel.hpp"
 #include "EditorWindows.hpp"
 #include <Geode/ui/Notification.hpp>
@@ -156,14 +157,20 @@ bool Panel::init(PauseLayer* pause){
     m_config=text("",18,177,364,m_mainLayer);
     m_search=TextInput::create(162,"Search macros","chatFont.fnt");
     m_search->setFilter(std::string(getCommonFilterAllowedChars(CommonFilter::Any))+" ");
-    m_search->setMaxCharCount(80);m_search->setTextAlign(TextInputAlign::Left);
+    m_search->setMaxCharCount(80);m_search->setAlignment(Label::Alignment::Left);
     m_search->setPosition({332,190});m_search->setScale(.62f);
     m_search->setID("search-macros"_spr);m_mainLayer->addChild(m_search,2);
     m_search->setCallback([this](std::string const& value){
         if(m_tab!=Tab::Macros)return;
         m_query=utils::string::toLower(value);m_page=0;refresh();
     });
-    m_scroll=ScrollLayer::create({364,104});m_scroll->setPosition({18,67});m_mainLayer->addChild(m_scroll);
+    m_scroll=ScrollLayer::create({364,104});
+    // The panel coordinates below specify the lower left of the viewport.
+    // GD 2.2091 centers the scroll layer by default, shifting it by half
+    // its size and overlapping the fixed footer.
+    m_scroll->setAnchorPoint({0,0});
+    m_scroll->setPosition({18,67});
+    m_mainLayer->addChild(m_scroll);
 
     text("F =",18,51,24,m_mainLayer);
     button("<",this,menu_selector(Panel::onLess),52,51,m_buttonMenu,19);
@@ -195,7 +202,7 @@ Panel::MacroRow const& Panel::macroRow(fs::path const& path){
     auto [item,inserted]=m_macroRows.try_emplace(path);
     if(inserted){
         auto loaded=readMacro(path);
-        if(!loaded)item->second={utils::string::pathToString(path.stem()),"Invalid native macro"};
+        if(!loaded)item->second={fwc::pathText(path.stem()),"Invalid native macro"};
         else{
             auto const& macro=loaded.unwrap();
             item->second={macro.name,fmt::format("{}{} [{} inputs] | {}",macroSourceActive(macro)?"":"[CBF inactive] ",
@@ -225,7 +232,7 @@ void Panel::refresh(bool center,bool preserveScroll){
     auto& e=Engine::get();
     bool macros=m_tab==Tab::Macros,windows=m_tab==Tab::Windows;
     if(m_search->isVisible()!=macros){
-        if(!macros)m_search->defocus();
+        if(!macros)m_search->unfocus();
         m_search->setVisible(macros);
         m_search->setEnabled(macros);
     }
@@ -384,11 +391,11 @@ void Panel::onExport(CCObject* sender){
     name=end==std::string::npos?"Macro":name.substr(0,end+1);
     auto filename=fs::path(utils::string::utf8ToWide(name+".fwmacro.json"));
     m_picker.spawn(file::pick(file::PickMode::SaveFile,file::FilePickOptions{
-        .defaultPath=std::move(filename),.filters={{.description="Frame Window Counter macro",.files={"*.fwmacro.json"}}}
+        .defaultPath=asp::fs::Path::fromStdPath(filename),.filters={{.description="Frame Window Counter macro",.files={"*.fwmacro.json"}}}
     }),[macro=std::move(macro)](file::PickResult result){
         if(!result){FLAlertLayer::create("Export macro",result.unwrapErr(),"OK")->show();return;}
         if(!result.unwrap())return;
-        auto saved=writeMacro(*result.unwrap(),macro);
+        auto saved=writeMacro(result.unwrap()->toStdPath().unwrap(),macro);
         if(!saved){FLAlertLayer::create("Export macro",saved.unwrapErr(),"OK")->show();return;}
         Notification::create("Macro exported",NotificationIcon::Success)->show();
     });
@@ -405,7 +412,7 @@ void Panel::onImport(CCObject*){
         auto path=result.unwrap();if(!path)return;
         auto& engine=Engine::get();
         if(m_session!=engine.sessionGeneration()||engine.clocked())return;
-        auto loaded=readMacroImport(*path,level);
+        auto loaded=readMacroImport(path->toStdPath().unwrap(),level);
         if(!loaded){FLAlertLayer::create("Import",loaded.unwrapErr(),"OK")->show();return;}
         auto stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         static unsigned serial=0;

@@ -30,7 +30,7 @@ public:
         if(setting&&setting->getModID()==Mod::get()->getID()&&setting->isDefaultValue()&&node->hasUncommittedChanges()){
             auto resetDraft=&SettingResetAccess::onResetToDefault;
             (node->*resetDraft)();
-            node->updateState2(nullptr);
+            node->updateState(nullptr);
             SettingNodeValueChangeEventV3(Mod::get(),setting->getKey()).send(node,false);
             return;
         }
@@ -214,11 +214,11 @@ class $modify(FWCUI,UILayer){
     }
 };
 class $modify(FWCPlay,PlayLayer){
-    bool init(GJGameLevel* level,bool useReplay,bool dontCreateObjects){
+    bool init(GJGameLevel* level,bool dontCreateObjects){
         fwc::resetRunRendering();
         bool editorLevel=level&&level->m_levelType==GJLevelType::Editor;
         if(editorLevel)log::info("FWC editor play: entering native PlayLayer initialization");
-        bool ready=PlayLayer::init(level,useReplay,dontCreateObjects);
+        bool ready=PlayLayer::init(level,dontCreateObjects);
         if(editorLevel)log::info("FWC editor play: native PlayLayer initialization returned {}",ready);
         return ready;
     }
@@ -329,14 +329,20 @@ class $modify(FWCPause,PauseLayer){
     }
     void customSetup(){
         PauseLayer::customSetup();NodeIDs::provideFor(this);
-        auto* menu=typeinfo_cast<CCMenu*>(getChildByID("right-button-menu"));
-        if(!menu){menu=CCMenu::create();menu->setPosition({CCDirector::sharedDirector()->getWinSize().width-40,80});addChild(menu);}
+        // 2.2091 uses the right-side menu for its music slider. Give the
+        // two FW buttons independent bounds so installing node IDs cannot
+        // reflow them under the native slider.
+        auto* menu=CCMenu::create();
+        menu->setID("fw-controls"_spr);
+        auto win=CCDirector::sharedDirector()->getWinSize();
+        menu->setPosition({win.width-96.f,win.height*.5f+68.f});
+        addChild(menu,20);
         auto* label=CCLabelBMFont::create("FW","bigFont.fnt");label->setScale(.55f);
         auto* b=CCMenuItemSpriteExtra::create(CircleButtonSprite::create(label,CircleBaseColor::Green,CircleBaseSize::Medium),this,menu_selector(FWCPause::open));b->setID("fw-panel"_spr);menu->addChild(b);
         auto* settingsLabel=CCLabelBMFont::create("FW\nSET","bigFont.fnt");settingsLabel->setAlignment(kCCTextAlignmentCenter);settingsLabel->setScale(.30f);
         auto* settings=CCMenuItemSpriteExtra::create(CircleButtonSprite::create(settingsLabel,CircleBaseColor::Blue,CircleBaseSize::Medium),this,menu_selector(FWCPause::openModSettings));
         settings->setID("fw-settings"_spr);settings->setScale(.8f);menu->addChild(settings);m_fields->settingsButton=WeakRef<CCMenuItemSpriteExtra>(settings);
-        refreshSettingsAvailability(0);schedule(schedule_selector(FWCPause::refreshSettingsAvailability),.1f);menu->updateLayout();
+        refreshSettingsAvailability(0);schedule(schedule_selector(FWCPause::refreshSettingsAvailability),.1f);b->setPosition({0,0});settings->setPosition({0,-43});
     }
     void open(CCObject*){if(auto* panel=fwc::Panel::create(this))panel->show();}
     void openModSettings(CCObject*){

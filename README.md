@@ -1,8 +1,8 @@
 # Frame Window Counter — installb
 
-从零建立的 Windows x64 Geode 模组，目标环境为 **GD 2.2081 / Geode 5.11.2**。独立 ID 为 `installb.frame-window-counter`。安装包在本目录的 `installb.frame-window-counter.geode`。
+从零建立的 Windows x64 Geode 模组，目标环境为 **GD 2.2091 / Geode 6.2.0**。独立 ID 为 `installb.frame-window-counter`。安装包在本目录的 `installb.frame-window-counter.geode`。
 
-当前版本 **v1.56.1 / solver29**。录制从重生点开始，Replay 回到宏的起点，未通关的宏可以在上次停止的位置续录。Windows 的 Show >F 同步控制列表、关卡和编辑器里的宽窗口。
+当前版本 **v1.60.1 / solver32**。录制从重生点开始，Replay 回到宏的起点，未通关的宏保存最多 50 个重生点。Resume 从录制起点回放并依次恢复快照，在最后一个点交还操作。没有放点或旧文件没有快照记录时，从录制起点续录。Windows 的 Show >F 同步控制列表、关卡和编辑器里的宽窗口。
 
 历史精度问题、崩溃原因、保存与热启动修复，以及 frame alignment、多窗口等尚存限制，见 [问题与修复记录](PROBLEMS-AND-FIXES.zh-CN.md)。
 
@@ -140,7 +140,7 @@ CBF Mode 下 Replay 与 Run 使用相同的时间戳队列。新 CBF 录制保�
 
 CBF 录制在 scheduler 调用链开始时锁存上一帧起点，输入实际接受时再读取当前帧终点、实际步数和原始输入时间戳，避开建队列后 lastFrameTime 已被覆盖的问题。CBF 首帧/恢复帧若确实走原生整数边界输入，保存实际游戏帧与原生阶段，不再错误要求它必须是 CBF midStep；真正的帧内输入仍必须有可验证时间戳。
 
-精确 CBF 录制已适配当前 Windows **CBF v1.5.0** 的已验证构建，启动录制时校验二进制指纹和接口签名；未知构建会明确报错，不用近似回调时间冒充精确录制。仅只读读取当前已接受事件和物理帧时钟，不修改 CBF 的内部容器或物理算法。普通录制、普通 macro 的 CBF 测量不需要这份录制接口。
+精确 CBF 录制已适配当前 Windows **CBF v1.5.2** 的已验证构建，启动录制时校验二进制指纹和接口签名；未知构建会明确报错，不用近似回调时间冒充精确录制。仅只读读取当前已接受事件和物理帧时钟，不修改 CBF 的内部容器或物理算法。普通录制、普通 macro 的 CBF 测量不需要这份录制接口。
 
 录制和测量期间还会临时关闭 CBF 的 Physics Bypass，结束时恢复。CBF 的 [Disable CBF 设置本身不会关闭 Physics Bypass](https://github.com/theyareonit/Click-Between-Frames/blob/master/mod.json)，所以需要分别处理，以保持固定步长。
 

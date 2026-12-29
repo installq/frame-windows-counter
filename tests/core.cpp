@@ -723,7 +723,7 @@ void revisionIsolation(){
     check(edited!=profileFileName("same-macro",cbf,"revision-B"),"fast and CBF caches stay separate within the edited revision");
     check(original!=profileFileName("other-macro",fast,"revision-A"),"different macros cannot share cached measurements");
     for(int old=3;old<SolverVersion;++old)check(original!=profileFileName("same-macro",fast,"revision-A",4,old),"new player-state solver never reuses older checkpoint result caches");
-    check(original.ends_with("-solver31.fww.json"),"velocity-scaled endpoint results use a separate profile identity");
+    check(original.ends_with("-solver32.fww.json"),"2.2091 physics results use a separate profile identity");
     check(profileRevisionMatches("revision-A","","revision-A"),"legacy solver3 profiles are retained for the original level");
     check(!profileRevisionMatches("revision-A","","revision-B"),"legacy profiles never become edited-level seeds");
     check(profileRevisionMatches("revision-A","revision-B","revision-B"),"a macro can be reused and measured on an edited level");
@@ -954,7 +954,7 @@ void exactPlayerCheckpoint(){
     } original;
     original.m_yVelocity=6.123456789012345;original.m_rotationSpeed=37.125;
     original.m_rotateSpeed=12.875;original.m_isRotating=1;original.m_slopeRotation=.123456789012345;
-    original.m_stateForce=4;original.m_stateBoostY=7;original.m_stateNoStickX=1;
+    original.m_stateForce=4;original.m_stateBoostY=7;original.m_stateBoostX=1;
     original.m_holdingButtons=1;original.m_wasJumpBuffered=0;original.m_isDashing=1;
     TrialMotion<Player> fields;fields.capture(&original);
     TrialPose<Player> pose;pose.capture(&original);
@@ -974,7 +974,7 @@ void exactPlayerCheckpoint(){
         pose.restore(&player);fields.restore(&player);
         check(player.node==original.node&&player.m_position==original.m_position,"restore preserves distinct Cocos and internal physics positions rather than flattening their caches");
         check(player.rx==original.rx&&player.ry==original.ry&&player.sx==original.sx&&player.sy==original.sy&&player.kx==original.kx&&player.ky==original.ky,"restore preserves asymmetric rotation, signed scale and skew");
-        check(player.m_rotationSpeed==37.125&&player.m_rotateSpeed==12.875&&player.m_isRotating==1&&player.m_stateForce==4&&player.m_stateBoostY==7&&player.m_stateNoStickX==1,"native setter/reset side effects cannot erase the saved angular velocity or force/boost state");
+        check(player.m_rotationSpeed==37.125&&player.m_rotateSpeed==12.875&&player.m_isRotating==1&&player.m_stateForce==4&&player.m_stateBoostY==7&&player.m_stateBoostX==1,"native setter/reset side effects cannot erase the saved angular velocity or force/boost state");
         check(player.m_holdingButtons==1&&player.m_wasJumpBuffered==0&&player.m_isDashing==1,"full pose rewind retains dash and held channels without manufacturing a consumed buffer");
         check(player.m_isObjectRectDirty&&player.m_isOrientedBoxDirty,"restoring rotation invalidates cached collision rectangles and oriented boxes");
         advance(player);check(player.node==expected.node&&player.rx==expected.rx&&player.m_yVelocity==expected.m_yVelocity,"independent repeated trials resume the original continuation with exact saved velocity");
@@ -1016,20 +1016,20 @@ void extendedTrialIsolation(){
 #undef FWC_TEST_SCALAR
     };
     struct Player:Scalars {
-        std::unordered_set<int> m_ringRelatedSet;
+        std::unordered_set<int> m_usedRings;
         std::unordered_map<int,double> m_rotateObjectsRelated;
         std::unordered_map<int,void*> m_potentialSlopeMap;
     } player;
     player.m_lastJumpTime=81;player.m_lastLandTime=80.9;player.m_totalTime=81.3;
-    player.m_physDeltaRelated=1./240.;player.m_ringRelatedSet={4};player.m_rotateObjectsRelated={{7,.123456789012345}};
+    player.m_platformRideTime=1./240.;player.m_usedRings={4};player.m_rotateObjectsRelated={{7,.123456789012345}};
     TrialMotion<Player> checkpoint;checkpoint.capture(&player);
     auto canJump=[&]{return 81.4-player.m_lastJumpTime>.1;};
     player.m_lastJumpTime=84.6;player.m_lastLandTime=84.7;player.m_totalTime=85;
-    player.m_ringRelatedSet.insert(9);player.m_rotateObjectsRelated[7]=99;player.m_potentialSlopeMap[20]=&player;
+    player.m_usedRings.insert(9);player.m_rotateObjectsRelated[7]=99;player.m_potentialSlopeMap[20]=&player;
     check(!canJump(),"a previous trial's future jump clock can suppress the identical next attempt");
     checkpoint.restore(&player);
-    check(canJump()&&player.m_lastLandTime==80.9&&player.m_totalTime==81.3&&player.m_physDeltaRelated==1./240.,"trial rewind restores exact original physics clocks, independent of native respawn defaults");
-    check(player.m_ringRelatedSet==std::unordered_set<int>{4}&&player.m_rotateObjectsRelated[7]==.123456789012345&&player.m_potentialSlopeMap.empty(),"ring and slope/rotation caches are deep snapshots, with no later-trial entries");
+    check(canJump()&&player.m_lastLandTime==80.9&&player.m_totalTime==81.3&&player.m_platformRideTime==1./240.,"trial rewind restores exact original physics clocks, independent of native respawn defaults");
+    check(player.m_usedRings==std::unordered_set<int>{4}&&player.m_rotateObjectsRelated[7]==.123456789012345&&player.m_potentialSlopeMap.empty(),"ring and slope/rotation caches are deep snapshots, with no later-trial entries");
 }
 void checkpointDashRegression(){
     struct Checkpoint {bool m_jumpBuffered=true,m_isDashing=true;int refs=0;} p1,p2;
@@ -1835,7 +1835,7 @@ void completePlayerFieldsRegression(){
 #define FWC_INITIALIZE(name) player.name=++count;
     FWC_TRIAL_MOTION_FIELDS(FWC_INITIALIZE)
 #undef FWC_INITIALIZE
-    check(count==249&&PlayerStateFieldCount==249,"the complete Windows snapshot contains all 249 selected player fields");
+    check(count==234&&PlayerStateFieldCount==234,"the complete Windows snapshot contains all 234 selected player fields");
     TrialMotion<Player> snapshot;snapshot.capture(&player);
 #define FWC_PERTURB(name) player.name=-player.name;
     FWC_TRIAL_MOTION_FIELDS(FWC_PERTURB)
@@ -1897,7 +1897,7 @@ void shiftedHorizonAndRecovery(){
 #define FWC_STATE_VERIFY(name) check(layer.m_gameState.name==++expected,"every game-state field is independently restored, including portal, dual and clock state");
     FWC_GAME_STATE_FIELDS(FWC_STATE_VERIFY)
 #undef FWC_STATE_VERIFY
-    check(expected==162,"every distinct Windows GJGameState field is covered exactly once");
+    check(expected==159,"every distinct Windows GJGameState field is covered exactly once");
     check(layer.m_varianceValues[1999]==.75f&&layer.m_randomSeed==17&&layer.m_replayRandSeed==23&&layer.m_currentStep==480,"level snapshot restores the whole variance table, seeds and step counter");
     check(layer.nativeWorkingSet==std::vector<int>({8,9}),"native rebuilt scene/collision pointer lists are never overwritten");
     struct RichState:Layer::State {std::map<int,int> m_activatedObjectIDs;std::vector<int> m_dynamicMoveActions;};
@@ -2519,7 +2519,20 @@ int main(int argc,char** argv){try{
         segment.origin=RecordingOrigin{RecordingOrigin::Kind::StartPos,{40,40./240.,120,105,0},120,105,12345,.0001};
         auto identity=canonicalMacro(segment).dump();
         segment.recordEnd=RecordingBoundary{80,80./240.,180,115,-.2};
+        segment.checkpoints={{45,45./240.,130,105,0},{67,67./240.,160,110,2}};
         auto restored=decodeMacro(encodeMacro(segment));
+        check(restored.checkpoints.size()==2&&restored.checkpoints.back().frame==67&&restored.checkpoints.front().x==130,
+              "resume uses the last user checkpoint, not the later stop position");
+        auto broken=restored;
+        broken.checkpoints.back().frame=45;
+        broken.checkpoints.back().time=45./240.;
+        check(!validate(broken).empty(),"duplicate checkpoint times cannot be replayed");
+        broken.checkpoints.clear();
+        for(int i=0;i<=50;++i)broken.checkpoints.push_back({40+i,(40+i)/240.,0,0,0});
+        broken.last=90;broken.recordEnd.reset();
+        check(!validate(broken).empty(),"reject more than fifty recording checkpoints");
+        broken.checkpoints.pop_back();
+        check(validate(broken).empty(),"fifty ordered checkpoints are accepted");
         check(restored.origin&&restored.origin->seed==12345&&restored.origin->state.frame==40&&restored.recordEnd&&restored.recordEnd->frame==80,
             "native recordings persist their origin and exact exclusive stop boundary");
         check(canonicalMacro(restored).dump()==identity&&identity!=legacy,"the initial state identifies a recording while its stop witness does not invalidate results");

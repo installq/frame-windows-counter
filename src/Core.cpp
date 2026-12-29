@@ -51,6 +51,13 @@ std::string validate(Macro const& m) {
     if(m.recordEnd&&(!validBoundary(*m.recordEnd)||m.recordEnd->frame<m.first||
         m.last!=std::max(m.first+1,m.recordEnd->frame)||
         (!m.inputs.empty()&&m.inputs.back().frame>=m.recordEnd->frame)))return "Invalid recording stop position";
+    if(m.checkpoints.size()>50||(!m.checkpoints.empty()&&m.finished))return "Invalid recording checkpoint count";
+    Frame prior=m.first-1;
+    for(auto const& cp:m.checkpoints){
+        if(!validBoundary(cp)||cp.frame<=prior||cp.frame>(m.recordEnd?m.recordEnd->frame:m.last))
+            return "Invalid recording checkpoint boundary";
+        prior=cp.frame;
+    }
     Frame previous = m.first;
     InputPhase previousPhase=InputPhase::TickStart;
     double previousTime=-INFINITY;
@@ -405,7 +412,7 @@ void applyOptimizedSchedule(Macro& candidate,std::vector<ScheduledInput> const& 
         input.frame=static_cast<Frame>(event.time);input.phase=event.phase;
         if(changed)input.reference.reset();
     }
-    if(changed)candidate.recordEnd.reset();
+    if(changed){candidate.recordEnd.reset();candidate.checkpoints.clear();}
 }
 }
 std::vector<FollowingShift> packedTimingChanges(Macro const& source,Macro const& candidate,std::size_t target,std::optional<std::size_t> release){

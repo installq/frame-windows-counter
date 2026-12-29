@@ -9,7 +9,7 @@ namespace fwc {
 namespace {
 void applyButtonsForAlignment(PlayerObject* p,ButtonState const& s){
     p->m_jumpBuffered=s.jumpBuffered;p->m_stateRingJump=s.ringJump;p->m_wasJumpBuffered=s.wasJumpBuffered;
-    p->m_wasRobotJump=s.wasRobotJump;p->m_stateJumpBuffered=s.stateJumpBuffered;p->m_stateRingJump2=s.ringJump2;
+    p->m_wasRobotJump=s.wasRobotJump;p->m_stateJumpBuffered=s.stateJumpBuffered;p->m_statePreJump=s.ringJump2;
     p->m_holdingLeft=s.holdingLeft;p->m_holdingRight=s.holdingRight;p->m_leftPressedFirst=s.leftPressedFirst;
 }
 class AlignmentResults : public Popup {

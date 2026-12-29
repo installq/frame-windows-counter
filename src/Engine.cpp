@@ -1,3 +1,5 @@
+#include "GeodeFiles.hpp"
+#include <fstream>
 #include "Engine.hpp"
 #include "CheckpointOrder.hpp"
 #include "EditorWindows.hpp"
@@ -21,16 +23,29 @@ namespace fwc {
 namespace {
 // Verified against pushButton/releaseButton in the supported GD binary: the
 // jump hold used by physics is distinct from m_holdingButtons' input map.
-static_assert(offsetof(PlayerObject,m_jumpBuffered)==0x985);
-static_assert(offsetof(PlayerObject,m_stateRingJump)==0x986);
-static_assert(offsetof(PlayerObject,m_isDashing)==0x9e4);
-static_assert(offsetof(PlayerObject,m_iconSprite)==0x738&&offsetof(PlayerObject,m_iconGlow)==0x750);
+static_assert(offsetof(PlayerObject,m_jumpBuffered)==0x98d);
+static_assert(offsetof(PlayerObject,m_stateRingJump)==0x98e);
+static_assert(offsetof(PlayerObject,m_isDashing)==0x9ec);
+static_assert(offsetof(PlayerObject,m_iconSprite)==0x740&&offsetof(PlayerObject,m_iconGlow)==0x758);
 static_assert(offsetof(PlayerCheckpoint,m_jumpBuffered)==0x180);
 static_assert(offsetof(PlayerCheckpoint,m_isDashing)==0x181);
 double frequency(){static double f=[] { LARGE_INTEGER v{};QueryPerformanceFrequency(&v);return double(v.QuadPart);}();return f;}
 double realClock(){LARGE_INTEGER v{};QueryPerformanceCounter(&v);return v.QuadPart/frequency();}
-// GD 2.2081 Windows / bundled Cocos: the same Precision Fix clock CBF reads.
-void writeClock(double t){reinterpret_cast<LARGE_INTEGER*>(base::getCocos()+0x1a84d8)->QuadPart=static_cast<LONGLONG>(std::llround(t*frequency()));}
+// GD 2.2091 Windows / bundled Cocos: the same Precision Fix clock CBF reads.
+bool verifiedCocosClock(){
+    static bool const verified=[]{
+
+        wchar_t name[32768];
+        auto length=GetModuleFileNameW(reinterpret_cast<HMODULE>(base::getCocos()),name,32768);
+        if(!length||length>=32768)return false;
+        std::ifstream file(std::filesystem::path(std::wstring(name,length)),std::ios::binary);
+        if(!file)return false;
+        std::string data{std::istreambuf_iterator<char>(file),std::istreambuf_iterator<char>()};
+        return fwc::digest256(data).toString()=="79c2f6567e5851225520803f460c6c5f6f49a2eac9afb8f3bd88d4c5697bef4e";
+    }();
+    return verified;
+}
+void writeClock(double t){if(!verifiedCocosClock())return;reinterpret_cast<LARGE_INTEGER*>(base::getCocos()+0x1b2518)->QuadPart=static_cast<LONGLONG>(std::llround(t*frequency()));}
 Holding actualHolding(PlayLayer* p){
     Holding held{};
     for(int i=0;i<2;++i)if(auto* player=i?p->m_player2:p->m_player1)
@@ -40,14 +55,14 @@ Holding actualHolding(PlayLayer* p){
 bool dead(PlayLayer* p){return !p->m_player1||p->m_player1->m_isDead||(p->m_gameState.m_isDualMode&&p->m_player2&&p->m_player2->m_isDead);}
 ButtonState buttonState(PlayerObject* p){
     ButtonState s;if(!p)return s;
-    s.jumpBuffered=p->m_jumpBuffered;s.ringJump=p->m_stateRingJump;s.wasJumpBuffered=p->m_wasJumpBuffered;s.wasRobotJump=p->m_wasRobotJump;s.stateJumpBuffered=p->m_stateJumpBuffered;s.ringJump2=p->m_stateRingJump2;
+    s.jumpBuffered=p->m_jumpBuffered;s.ringJump=p->m_stateRingJump;s.wasJumpBuffered=p->m_wasJumpBuffered;s.wasRobotJump=p->m_wasRobotJump;s.stateJumpBuffered=p->m_stateJumpBuffered;s.ringJump2=p->m_statePreJump;
     s.holdingLeft=p->m_holdingLeft;s.holdingRight=p->m_holdingRight;s.leftPressedFirst=p->m_leftPressedFirst;return s;
 }
 std::array<ButtonState,2> buttonStates(PlayLayer* p){return {buttonState(p->m_player1),buttonState(p->m_player2)};}
 void applyButtons(PlayerObject* p,ButtonState const& s){
     p->m_jumpBuffered=s.jumpBuffered;p->m_stateRingJump=s.ringJump;
     p->m_wasJumpBuffered=s.wasJumpBuffered;p->m_wasRobotJump=s.wasRobotJump;
-    p->m_stateJumpBuffered=s.stateJumpBuffered;p->m_stateRingJump2=s.ringJump2;
+    p->m_stateJumpBuffered=s.stateJumpBuffered;p->m_statePreJump=s.ringJump2;
     p->m_holdingLeft=s.holdingLeft;p->m_holdingRight=s.holdingRight;p->m_leftPressedFirst=s.leftPressedFirst;
 }
 GameplayAvailability availability(PlayLayer* p){
@@ -93,7 +108,7 @@ void Engine::attach(PlayLayer* p){
 void Engine::loadSessionData(){
     auto* live=syncActiveLayer();
     if(!live||!m_sceneLevelHash.empty())return;
-    m_sceneLevelHash=geode::sha256(std::string(live->m_level->m_levelString)).toString();
+    m_sceneLevelHash=fwc::digest256(std::string(live->m_level->m_levelString)).toString();
     m_sceneOverlayKey=EditorWindows::levelKey(live->m_level);
     auto saved=Mod::get()->getSavedValue<std::string>("selected-native-macro-"+m_sceneLevelHash,
         Mod::get()->getSavedValue<std::string>("selected-native-macro-scene-"+m_sceneOverlayKey,""));
@@ -227,9 +242,9 @@ Result<> Engine::select(fs::path const& p){
     macro=r.unwrap();selected=p;m_profileExplicitlyLoaded=false;
     m_progressiveReplayMarkers=false;m_replayStatistics.reset(0);
     if(macroSourceActive(macro)){
-        Mod::get()->setSavedValue("selected-native-macro",utils::string::pathToString(p));
-        Mod::get()->setSavedValue("selected-native-macro-"+levelHash(),utils::string::pathToString(p));
-        if(!m_sceneOverlayKey.empty())Mod::get()->setSavedValue("selected-native-macro-scene-"+m_sceneOverlayKey,utils::string::pathToString(p));
+        Mod::get()->setSavedValue("selected-native-macro",fwc::pathText(p));
+        Mod::get()->setSavedValue("selected-native-macro-"+levelHash(),fwc::pathText(p));
+        if(!m_sceneOverlayKey.empty())Mod::get()->setSavedValue("selected-native-macro-scene-"+m_sceneOverlayKey,fwc::pathText(p));
     }
     profile={measurementConfig(),macroHash(macro),{},levelHash()};profile.results.resize(macro.inputs.size());
     for(std::size_t i=0;i<profile.results.size();++i)profile.results[i].index=i;
@@ -287,6 +302,7 @@ Result<> Engine::renameMacro(fs::path const& source,std::string const& name){
 Result<> Engine::configure(bool cbf){
     if(m_interval>0)return Err("A physics session is already active");
     auto* mod=Loader::get()->getLoadedMod("syzzi.click_between_frames");
+    if(cbf&&!verifiedCocosClock())return Err("Unknown GD 2.2091 Cocos clock. CBF measurement is disabled for this build.");
     if(cbf&&!mod)return Err("CBF mode requires Click Between Frames with Precision Fix support");
     if(mod&&(!mod->hasSetting("soft-toggle")||!mod->hasSetting("click-on-steps")||!mod->hasSetting("precision-fix")))
         return Err("Unsupported CBF interface");
@@ -414,16 +430,16 @@ Result<> Engine::restoreMacroOrigin(){
     Ref<CheckpointObject> previousStartCheckpoint;
     bool switched=wantedStart!=currentStart;
     if(switched){
-        layer->setStartPosObject(wantedStart);
-        auto* point=std::exchange(layer->m_currentCheckpoint,nullptr);
+        layer->setActiveStartPosObject(wantedStart);
+        auto* point=std::exchange(layer->m_lastSavedCheckpoint,nullptr);
         if(point){previousStartCheckpoint=point;point->release();}
     }
     auto generation=sessionGeneration();
     auto fail=[&](std::string message)->Result<>{
         if(switched&&generation==sessionGeneration()&&currentLayer()){
-            layer->setStartPosObject(previousStart.data());
-            auto* point=std::exchange(layer->m_currentCheckpoint,previousStartCheckpoint.data());
-            if(layer->m_currentCheckpoint)layer->m_currentCheckpoint->retain();
+            layer->setActiveStartPosObject(previousStart.data());
+            auto* point=std::exchange(layer->m_lastSavedCheckpoint,previousStartCheckpoint.data());
+            if(layer->m_lastSavedCheckpoint)layer->m_lastSavedCheckpoint->retain();
             if(point)point->release();
         }
         return Err(std::move(message));
@@ -447,6 +463,18 @@ Result<> Engine::record(bool newMacro){
         auto replay=start(true);
         if(!replay)return replay;
         m_resumeRecording=true;
+        m_resumeCursor=0;
+        // Remove old practice markers through GD so backtracking cannot enter
+        // an unrelated attempt. Keep the checkpoint used as the macro origin.
+        auto* stack=layer->m_checkpointArray;
+        auto generation=sessionGeneration();
+        while(stack&&stack->count()&&stack->lastObject()!=m_runStart.data()){
+            auto count=stack->count();
+            layer->removeCheckpoint(false);
+            if(generation!=sessionGeneration()||!currentLayer()||layer->m_checkpointArray!=stack||stack->count()>=count){
+                stop("Could not prepare recording checkpoint stack");return Err("Cannot reset practice checkpoints");
+            }
+        }
         m_progressiveReplayMarkers=false;
         status="Returning to the saved recording position";updateStatus();
         return Ok();
@@ -513,12 +541,39 @@ Macro Engine::recordingSnapshot(bool completed) const{
         std::erase_if(snapshot.macro.inputs,[&](Input const& e){return e.frame>=m_recordBoundary.frame;});
         snapshot.macro.recordEnd=m_recordBoundary;
     }else snapshot.macro.recordEnd.reset();
+    snapshot.macro.checkpoints.clear();
+    if(!completed&&layer&&layer->m_checkpointArray){
+        auto& points=snapshot.macro.checkpoints;
+        for(auto* point:CCArrayExt<CheckpointObject*>(layer->m_checkpointArray)){
+            auto it=m_practiceStates.find(point);
+            if(it==m_practiceStates.end()||it->second.point.lock().data()!=point||!it->second.recorded)continue;
+            auto const& b=*it->second.recorded;
+            if(b.frame<snapshot.macro.first||b.frame>m_recordBoundary.frame)continue;
+            while(!points.empty()&&points.back().frame>=b.frame)points.pop_back();
+            points.push_back(b);
+        }
+        if(points.size()>CheckpointLimit)points.erase(points.begin(),points.end()-CheckpointLimit);
+    }
     return std::move(snapshot.macro);
 }
+bool Engine::placeRecordingSnapshot(){
+    if(!trimCheckpoints(true))return false;
+    auto generation=sessionGeneration();
+    m_placingCheckpoint=true;
+    auto* point=layer->markCheckpoint();
+    m_placingCheckpoint=false;
+    if(generation!=sessionGeneration()||!currentLayer()||!point||(!recording&&!m_resumeRecording))return false;
+    checkpointCreated(layer,point);
+    auto saved=m_practiceStates.find(point);
+    if(saved==m_practiceStates.end())return false;
+    saved->second.recorded=recordingBoundary();
+    return trimCheckpoints();
+}
 void Engine::finishRecordingResume(){
-    auto end=macro.recordEnd?macro.recordEnd->frame:macro.last;
+    auto const* target=macro.checkpoints.empty()?(macro.origin?&macro.origin->state:nullptr):&macro.checkpoints.back();
+    auto end=target?target->frame:macro.first;
     if(!m_result||m_evidence.completion||m_frame!=end||m_referenceMismatch||
-        (macro.recordEnd&&!recordingBoundaryMatches(*macro.recordEnd))){
+        (target&&!recordingBoundaryMatches(*target))){
         stop("Could not reproduce the saved recording position. The macro was kept.");return;
     }
     auto source=macro;
@@ -535,11 +590,6 @@ void Engine::finishRecordingResume(){
     m_recordOrigin=origin;
     auto begun=beginRecording(std::move(source),path);
     if(!begun){status=begun.unwrapErr();updateStatus();return;}
-    m_placingCheckpoint=true;auto* checkpoint=layer->markCheckpoint();m_placingCheckpoint=false;
-    if(checkpoint)checkpointCreated(layer,checkpoint);
-    if(!checkpoint||!trimCheckpoints()){
-        stopRecording();status="Could not place the continuation checkpoint";updateStatus();return;
-    }
     status=fmt::format("Recording continued at f{} | Place Checkpoint / V: snapshot",end);updateStatus();
 }
 void Engine::requestRecordingCheckpoint(){
@@ -561,9 +611,9 @@ void Engine::stopRecording(bool completed){
         auto r=writeMacro(selected,macro);if(r)error.clear();else error=r.unwrapErr();
     }
     recording=false;m_recordOrigin=nullptr;restoreSettings();
-    Mod::get()->setSavedValue("selected-native-macro",utils::string::pathToString(selected));
-    Mod::get()->setSavedValue("selected-native-macro-"+macro.level,utils::string::pathToString(selected));
-    if(!m_sceneOverlayKey.empty())Mod::get()->setSavedValue("selected-native-macro-scene-"+m_sceneOverlayKey,utils::string::pathToString(selected));
+    Mod::get()->setSavedValue("selected-native-macro",fwc::pathText(selected));
+    Mod::get()->setSavedValue("selected-native-macro-"+macro.level,fwc::pathText(selected));
+    if(!m_sceneOverlayKey.empty())Mod::get()->setSavedValue("selected-native-macro-scene-"+m_sceneOverlayKey,fwc::pathText(selected));
     profile={measurementConfig(),macroHash(macro),{},macro.level};profile.results.resize(macro.inputs.size());for(std::size_t i=0;i<profile.results.size();++i)profile.results[i].index=i;
     status=error.empty()?fmt::format("Saved {} native inputs{}",macro.inputs.size(),completed?" (completed)":""):error;updateStatus();refreshMarkers();
 }
@@ -838,7 +888,7 @@ bool Engine::trimCheckpoints(bool reserveSlot){
     Ref<CCArray> stack(layer->m_checkpointArray);
     unsigned limit=CheckpointLimit-unsigned(reserveSlot);
     bool ok=trimCheckpointStack<Ref<CCObject>>(layer,limit,
-        [&](CCObject* point){return point==m_anchor.checkpoint||point==m_accurateEntry.checkpoint||point==m_optimizeOrigin.checkpoint||(m_alignment&&point==m_alignment->origin.checkpoint)||point==m_runStart.data()||point==m_recordOrigin.data()||point==layer->m_currentCheckpoint;},
+        [&](CCObject* point){return point==m_anchor.checkpoint||point==m_accurateEntry.checkpoint||point==m_optimizeOrigin.checkpoint||(m_alignment&&point==m_alignment->origin.checkpoint)||point==m_runStart.data()||point==m_recordOrigin.data()||point==layer->m_lastSavedCheckpoint;},
         [&](CCObject* point){
             if(auto* checkpoint=typeinfo_cast<CheckpointObject*>(point))m_practiceStates.erase(checkpoint);
         },
@@ -868,7 +918,7 @@ bool Engine::capture(){
     TrialLayer<PlayLayer> level;level.capture(layer);
     auto* cp=layer->createCheckpoint();if(!cp)return false;
     cp->retain();storePracticeCheckpoint(layer,cp);
-    // m_currentCheckpoint is GD's retained StartPos snapshot, not the tail
+    // m_lastSavedCheckpoint is GD's retained StartPos snapshot, not the tail
     // of the practice stack. Never alias it to our deletable practice CP.
     m_anchor.checkpoint=cp;m_anchor.frame=m_frame;m_anchor.tickTime=physicsTime();m_anchor.seed=seed;m_anchor.extraDelta=extraDelta;
     if(m_optimize)m_anchor.prefix=optimizationPrefixKey(macro,m_frame,levelHash());
@@ -1386,8 +1436,19 @@ bool Engine::schedulerTransition(){
     // A checkpoint boundary is a control transition, not a simulated tick.
     // Previously beforeTick skipped physics AFTER the scheduler/QPC advanced,
     // leaving CBF's lastFrameTime behind by one tick on the fresh baseline.
-    if(m_action==Action::None&&m_resumeRecording&&m_frame>=(macro.recordEnd?macro.recordEnd->frame:macro.last)){
-        m_result=!dead(layer);m_action=Action::TrialDone;
+    if(m_action==Action::None&&m_resumeRecording){
+        if(m_resumeCursor<macro.checkpoints.size()){
+            auto const& point=macro.checkpoints[m_resumeCursor];
+            if(m_frame>=point.frame){
+                if(dead(layer)||!recordingBoundaryMatches(point)||!placeRecordingSnapshot()){
+                    stop("Could not rebuild the recorded checkpoint. Macro kept.");return true;
+                }
+                ++m_resumeCursor;
+            }
+        }
+        if(m_resumeCursor==macro.checkpoints.size()){
+            m_result=!dead(layer);m_action=Action::TrialDone;
+        }
     }
     if(m_action==Action::None&&running&&m_phase==Phase::Advance&&m_frame>=m_anchorFrame)m_action=Action::AtAnchor;
     if(m_action==Action::None)return false;
@@ -1445,7 +1506,7 @@ bool Engine::prepareClock(){
     if(m_cbfEnabled){
         m_cbfClockBegin=m_cbfClockEnd;
         m_clock+=(m_cbfPrimingTick?1.:schedulerStepFrames())/TPS;writeClock(m_clock);
-        m_cbfClockEnd=double(reinterpret_cast<LARGE_INTEGER*>(base::getCocos()+0x1a84d8)->QuadPart)/frequency();
+        m_cbfClockEnd=double(reinterpret_cast<LARGE_INTEGER*>(base::getCocos()+0x1b2518)->QuadPart)/frequency();
     }
     return m_cbfPrimingTick;
 }
@@ -1472,7 +1533,7 @@ void Engine::finishClock(){
 void Engine::prepareDing(){
     m_dingReady=false;
     if(!Mod::get()->getSettingValue<bool>("replay-dings"))return;
-    m_dingPath=utils::string::pathToString(Mod::get()->getResourcesDir()/"fw-ding.mp3");
+    m_dingPath=fwc::pathText(Mod::get()->getResourcesDir()/"fw-ding.mp3");
     auto* audio=FMODAudioEngine::sharedEngine();
     if(audio&&!m_dingPath.empty()&&audio->preloadEffect(m_dingPath.c_str()))m_dingReady=true;
     else log::warn("FWC could not preload bundled ding audio: {}",m_dingPath);
@@ -1583,13 +1644,10 @@ bool Engine::beforeTick(){
             auto generation=sessionGeneration();
             if(!layer->m_isPracticeMode)layer->togglePracticeMode(true);
             if(generation!=sessionGeneration()||!currentLayer()||!recording)return true;
-            m_checkpointRequested=false;m_placingCheckpoint=true;auto* point=layer->markCheckpoint();m_placingCheckpoint=false;
+            m_checkpointRequested=false;
+            bool placed=placeRecordingSnapshot();
             if(generation!=sessionGeneration()||!currentLayer()||!recording)return true;
-            if(!point){status="Recording | custom checkpoint placement failed";updateStatus();return true;}
-            // Native mark also activates the marker and clears its request.
-            // Save the settled state AFTER that whole lifecycle has completed.
-            checkpointCreated(layer,point);
-            if(!trimCheckpoints()){stopRecording();status="Custom checkpoint cleanup failed; "+status;updateStatus();return true;}
+            if(!placed){status="Recording | custom checkpoint placement failed";updateStatus();return true;}
             log::info("FWC V/custom checkpoint f{}: {} / {} native points; {} cached player pairs; fixed state {} bytes/player",frame(),layer->m_checkpointArray->count(),CheckpointLimit,m_practiceStates.size(),sizeof(PlayerState));
             status=fmt::format("Recording | custom snapshot f{} | {} / {} checkpoints | Place Checkpoint / V: add",frame(),layer->m_checkpointArray->count(),CheckpointLimit);updateStatus();
         }

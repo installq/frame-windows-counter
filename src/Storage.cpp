@@ -1,3 +1,4 @@
+#include "GeodeFiles.hpp"
 #include "Storage.hpp"
 #include "PairJSON.hpp"
 #include "MacroJSON.hpp"
@@ -46,22 +47,22 @@ std::vector<fs::path> files(fs::path const& dir, std::string const& suffix) {
     return out;
 }
 } // namespace
-fs::path macroDirectory(){return Mod::get()->getSaveDir()/"macros";}
-fs::path profileDirectory(){return Mod::get()->getSaveDir()/"windows";}
-fs::path accurateDirectory(){return Mod::get()->getSaveDir()/"accurate";}
+fs::path macroDirectory(){return Mod::get()->getSaveDir().toStdPath().unwrap()/"macros";}
+fs::path profileDirectory(){return Mod::get()->getSaveDir().toStdPath().unwrap()/"windows";}
+fs::path accurateDirectory(){return Mod::get()->getSaveDir().toStdPath().unwrap()/"accurate";}
 Result<> writeWindowOverlay(WindowOverlay const& overlay){
-    return atomicWrite(Mod::get()->getSaveDir()/"editor-windows"/(geode::sha256(overlay.levelKey).toString()+".json"),encodeWindowOverlay(overlay));
+    return atomicWrite(Mod::get()->getSaveDir().toStdPath().unwrap()/"editor-windows"/(fwc::digest256(overlay.levelKey).toString()+".json"),encodeWindowOverlay(overlay));
 }
 Result<std::optional<WindowOverlay>> readWindowOverlay(std::string const& key){
-    auto path=Mod::get()->getSaveDir()/"editor-windows"/(geode::sha256(key).toString()+".json");
+    auto path=Mod::get()->getSaveDir().toStdPath().unwrap()/"editor-windows"/(fwc::digest256(key).toString()+".json");
     std::error_code error;bool exists=fs::exists(path,error);
     if(error)return Err("Cannot check editor overlay: {}",error.message());
     if(!exists)return Ok(std::optional<WindowOverlay>{});
-    auto json=file::readJson(path);if(!json)return Err("Cannot read editor overlay: {}",json.unwrapErr());
+    auto json=file::readJson(asp::fs::Path::fromStdPath(path));if(!json)return Err("Cannot read editor overlay: {}",json.unwrapErr());
     try{return Ok(std::optional<WindowOverlay>{decodeWindowOverlay(json.unwrap(),key)});}catch(std::exception const& e){return Err("Malformed editor overlay: {}",e.what());}
 }
-Result<> writeOptimizeTrace(std::string const& id,matjson::Value const& data){return atomicWrite(Mod::get()->getSaveDir()/"optimize"/(id+".fwoptimize.json"),data);}
-Result<> writeAlignmentTrace(std::string const& id,matjson::Value const& data){return atomicWrite(Mod::get()->getSaveDir()/"alignment"/(id+".fwalignment.json"),data);}
+Result<> writeOptimizeTrace(std::string const& id,matjson::Value const& data){return atomicWrite(Mod::get()->getSaveDir().toStdPath().unwrap()/"optimize"/(id+".fwoptimize.json"),data);}
+Result<> writeAlignmentTrace(std::string const& id,matjson::Value const& data){return atomicWrite(Mod::get()->getSaveDir().toStdPath().unwrap()/"alignment"/(id+".fwalignment.json"),data);}
 Result<> writeAccurateRun(AccurateRun const& run,Macro const& macro){
     auto pairs=matjson::Value::array(),planned=matjson::Value::array();
     for(auto const& p:run.pairs)pairs.push(encodePairResult(p,macro));
@@ -108,7 +109,7 @@ std::vector<fs::path> profileFiles(std::string const& hash){
     return out;
 }
 Result<Macro> readMacro(fs::path const& path) {
-    auto data=file::readJson(path);
+    auto data=file::readJson(asp::fs::Path::fromStdPath(path));
     if(!data) return Err("Cannot read macro: {}",data.unwrapErr());
     try {
         return Ok(decodeMacro(data.unwrap()));
@@ -119,16 +120,16 @@ Result<Macro> readMacroImport(fs::path const& path,std::string const& level){
     auto size=fs::file_size(path,error);
     if(error)return Err("Cannot open selected macro: {}",error.message());
     if(size>64*1024*1024)return Err("Macro file is larger than 64 MiB");
-    auto data=file::readString(path);
+    auto data=file::readString(asp::fs::Path::fromStdPath(path));
     if(!data)return Err("Cannot read macro: {}",data.unwrapErr());
-    auto name=utils::string::pathToString(path.stem());
+    auto name=fwc::pathText(path.stem());
     if(name.ends_with(".gdr"))name.resize(name.size()-4);
     try{return Ok(decodeMacroImport(data.unwrap(),std::move(name),level));}
     catch(std::exception const& e){return Err("Cannot import macro: {}",e.what());}
 }
 Result<> writeMacro(fs::path const& p,Macro const& m){return atomicWrite(p,encodeMacro(m));}
 std::string macroHash(Macro const& m){
-    return geode::sha256(canonicalMacro(m).dump()).toString();
+    return fwc::digest256(canonicalMacro(m).dump()).toString();
 }
 fs::path profilePath(std::string const& hash,Config const& c,std::string const& level,int accurateVersion,int solverVersion,double distance){return profileDirectory()/profileFileName(hash,c,level,accurateVersion,solverVersion,distance);}
 Result<> writeProfile(Profile const& p,Macro const& macro) {
@@ -139,7 +140,7 @@ Result<> writeProfile(Profile const& p,Macro const& macro) {
     }catch(std::exception const& e){return Err("Cannot save results: {}",e.what());}
 }
 Result<Profile> readProfile(fs::path const& path,Macro const& macro,std::string const& currentLevel) {
-    auto data=file::readJson(path);if(!data)return Err("Cannot read results: {}",data.unwrapErr());
+    auto data=file::readJson(asp::fs::Path::fromStdPath(path));if(!data)return Err("Cannot read results: {}",data.unwrapErr());
     try {return Ok(decodeProfile(data.unwrap(),macro,macroHash(macro),currentLevel));}
     catch(std::exception const& e){return Err("Malformed results: {}",e.what());}
 }

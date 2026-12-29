@@ -2,7 +2,7 @@
 using namespace geode::prelude;
 namespace fwc {
 namespace {
-constexpr int DashRotationTag=12; // verified GD 2.2081 start/stopDashing
+constexpr int DashRotationTag=12; // verified GD 2.2091 start/stopDashing
 CCRotateBy* dashRotation(CCAction* action){
     auto* repeat=typeinfo_cast<CCRepeatForever*>(action);
     return repeat?typeinfo_cast<CCRotateBy*>(repeat->getInnerAction()):nullptr;

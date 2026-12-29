@@ -104,7 +104,7 @@ public:
     void onComplete();
     bool onEndAnimation(); // true: consume the request before native side effects
     void requestRecordingCheckpoint();
-    bool suppressAutoCheckpoint() const {return running||replaying;}
+    bool suppressAutoCheckpoint() const {return running||(replaying&&!(m_resumeRecording&&m_placingCheckpoint));}
     bool reserveRecordingCheckpoint(){return !recording||trimCheckpoints(true);}
     bool deferCheckpoint(){if(recording&&!m_placingCheckpoint){m_checkpointRequested=true;return true;}return false;}
     geode::Result<> load(fs::path const&);
@@ -118,7 +118,7 @@ private:
     struct PlayerState : ButtonState {
         PlayerObject* owner=nullptr;
         mutable bool nativePoseReported=false;
-        gd::map<int,bool> held;
+        std::map<int,bool> held;
         TrialMotion<PlayerObject> motion;
         TrialPose<PlayerObject> pose;
         DashSprites dashSprites;
@@ -166,7 +166,7 @@ private:
     void alignmentTrialDone();
     void commitAlignment(bool ignored);
     void finishAlignmentTask();
-    struct PracticeState {geode::WeakRef<CheckpointObject> point;std::array<PlayerState,2> players;std::uint64_t seed=0;double extraDelta=0;TrialLayer<PlayLayer> level;};
+    struct PracticeState {geode::WeakRef<CheckpointObject> point;std::array<PlayerState,2> players;std::uint64_t seed=0;double extraDelta=0;TrialLayer<PlayLayer> level;std::optional<RecordingBoundary> recorded;};
     std::map<CheckpointObject*,PracticeState> m_practiceStates;
     geode::WeakRef<CheckpointObject> m_loadedPractice;
     Anchor m_accurateEntry;
@@ -329,6 +329,8 @@ private:
     bool recordingBoundaryMatches(RecordingBoundary const&) const;
     Macro recordingSnapshot(bool completed) const;
     bool m_resumeRecording=false;
+    std::size_t m_resumeCursor=0;
+    bool placeRecordingSnapshot();
     RecordingBoundary m_recordBoundary;
     geode::Ref<CheckpointObject> m_recordOrigin;
     void restorePlayerInput(PlayerObject*,PlayerState const&);

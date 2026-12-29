@@ -3,7 +3,7 @@
 #include <Geode/Geode.hpp>
 namespace fwc {
 struct CbfRuntimeState {double begin=0,end=0,timestamp=0,capturedBegin=0;Frame capturedFrame=0;int steps=0;bool substep=false,captured=false,framePrimed=false,splittingEnabled=false;};
-// Read-only bridge to the verified Windows CBF 1.5.0 binary. Never write its
+// Read-only bridge to the verified Windows CBF 1.5.2 binary. Never write its
 // globals or STL containers. Unknown builds fail explicitly at Record start.
 class CbfRecording {
     std::uint8_t* m_base=nullptr;

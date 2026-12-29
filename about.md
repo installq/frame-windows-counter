@@ -16,7 +16,7 @@ Use the five blue buttons at the top of the pause-menu FW panel to choose:
 
 **F6** starts the selected mode, **F7** stops and saves completed work, and **F8** toggles slow rendered debugging. **Debug Start** runs at 0.5× by default. Accelerated measurement renders by default. Enable **Skip rendering during Run** to skip drawing during accelerated measurement.
 
-While recording, use **Place Checkpoint** (default **Z**, follows Geode keybinds), the practice checkpoint button or **V** to place a full player snapshot at the next physics boundary. Practice mode is enabled when necessary. The checkpoint stack holds up to 50 points and evicts the oldest unprotected point when full. Place a new V point to capture state missing from an older official checkpoint. Recording autosaves in the background, and Stop or completion flushes the final macro.
+While recording, use **Place Checkpoint** (default **Z**, follows Geode keybinds), the practice checkpoint button or **V** to place a full player snapshot at the next physics boundary. Practice mode is enabled when necessary. The checkpoint stack holds up to 50 points and evicts the oldest unprotected point when full. Place a new V point to capture state missing from an older official checkpoint. Resume replays from the origin to rebuild up to 50 saved checkpoints and returns control at the last one. Without saved checkpoints, including older macros, Resume starts at the recording origin. Recording autosaves in the background, and Stop or completion flushes the final macro.
 
 The macro list preserves scroll position. **Rename** changes its name, **Duplicate** creates an independent copy, and **Delete** asks for confirmation. Load compatible profiles to resume unfinished measurements; completed inputs save individually. Macro files and profiles for other settings are kept separately.
 
@@ -29,7 +29,7 @@ Practice mode displays hollow click circles and release diamonds. Replay reveals
 CBF rebuilds the current checkpoint when its unshifted prefix drifts by more than 120 level units. **CBF measurement debug log** records probe, clock and checkpoint details when enabled.
 
 The pause menu's **FW SET** button opens full settings. Stop Run / Replay before changing them, and close the settings popup before starting another task.
-During Run, reaching the native ending request counts as surviving before its animation or settlement starts. The full current physics tick still checks for death. This applies to every measurement mode, including the final click/release without a later click. Replay and recording retain their normal endings. New solver29 results record this policy and stay separate from older caches.
+During Run, reaching the native ending request counts as surviving before its animation or settlement starts. The full current physics tick still checks for death. This applies to every measurement mode, including the final click/release without a later click. Replay and recording retain their normal endings. New solver32 results record this policy and stay separate from older caches.
 
 At a shifted trial's survival endpoint, each active player has its own distance tolerance. Compare the player's center against the reference trajectory using the greater of 15 level units and the player's current vertical travel over F+1 physics ticks. A trial beyond that distance fails and the next attempt starts from the current snapshot.
 

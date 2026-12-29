@@ -1,3 +1,4 @@
+#include "GeodeFiles.hpp"
 #include "EditorWindows.hpp"
 #include "Engine.hpp"
 #include "OutlinedLabel.hpp"
@@ -16,7 +17,7 @@ std::string EditorWindows::levelKey(GJGameLevel* level){
     if(level->m_levelType==GJLevelType::Editor)return fmt::format("editor:{}",level->m_levelIndex);
     int id=level->m_levelID;
     if(id>0)return fmt::format("level:{}:{}",int(level->m_levelType),id);
-    return "revision:"+geode::sha256(std::string(level->m_levelString)).toString();
+    return "revision:"+fwc::digest256(std::string(level->m_levelString)).toString();
 }
 std::optional<WindowOverlay> EditorWindows::latest(std::string const& key){
     if(auto found=m_latest.find(key);found!=m_latest.end())return found->second;
@@ -25,7 +26,7 @@ std::optional<WindowOverlay> EditorWindows::latest(std::string const& key){
     if(saved.unwrap()){
         auto overlay=*saved.unwrap();
         if(std::any_of(overlay.markers.begin(),overlay.markers.end(),[](auto const& marker){return marker.oneDecimalLabel.empty();})&&fs::path(overlay.source).filename()==fs::path(overlay.source)){
-            auto profile=file::readJson(profileDirectory()/overlay.source);if(profile)upgradeOverlayLabels(overlay,profile.unwrap());
+            auto profile=file::readJson(asp::fs::Path::fromStdPath(profileDirectory()/overlay.source));if(profile)upgradeOverlayLabels(overlay,profile.unwrap());
         }
         m_latest.emplace(key,overlay);return overlay;
     }

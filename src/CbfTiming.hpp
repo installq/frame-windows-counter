@@ -53,7 +53,7 @@ inline bool cbfBoundaryClockMatches(Frame tick,double begin,double end,Frame cap
 inline double cbfPlaybackTimestamp(double begin,double end,double fraction,int steps=CbfBisectionSteps){
     if(!std::isfinite(begin)||!std::isfinite(end)||end<=begin||!std::isfinite(fraction)||fraction<0||fraction>=1)
         throw std::invalid_argument("Invalid CBF playback clock interval");
-    // CBF v1.5.0 creates a FLT_MIN-sized substep for a timestamp exactly at
+    // CBF v1.5.2 creates a FLT_MIN-sized substep for a timestamp exactly at
     // lastFrameTime. That degenerate PlayerObject::update can clear grounded
     // state before handleButton, producing isolated false alive/dead points.
     // Derive the requested guard from this run's frozen bisection count.

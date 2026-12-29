@@ -1,3 +1,4 @@
+#include "GeodeFiles.hpp"
 #include "Engine.hpp"
 #include <algorithm>
 #include <cmath>
@@ -14,18 +15,18 @@ void Engine::startCbfTrace(){
     if(m_cbfTrace.is_open())m_cbfTrace.close();
     if(!Mod::get()->getSettingValue<bool>("cbf-debug-log"))return;
     auto stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    std::error_code error;auto directory=Mod::get()->getSaveDir()/"diagnostics";fs::create_directories(directory,error);
+    std::error_code error;auto directory=Mod::get()->getSaveDir().toStdPath().unwrap()/"diagnostics";fs::create_directories(directory,error);
     if(error){log::warn("FWC cannot create diagnostic directory: {}",error.message());return;}
     auto path=directory/fmt::format("cbf-{}.jsonl",stamp);
     m_cbfTrace.open(path,std::ios::binary|std::ios::trunc);
-    if(!m_cbfTrace.is_open()){log::warn("FWC cannot open CBF debug log {}",utils::string::pathToString(path));return;}
-    log::info("FWC CBF debug log: {}",utils::string::pathToString(path));
+    if(!m_cbfTrace.is_open()){log::warn("FWC cannot open CBF debug log {}",fwc::pathText(path));return;}
+    log::info("FWC CBF debug log: {}",fwc::pathText(path));
     auto observer=m_cbfRecording.connect();
     auto priorities=matjson::Value::array();
     for(auto* mod:{Mod::get(),Loader::get()->getLoadedMod("syzzi.click_between_frames"),Loader::get()->getLoadedMod("eclipse.eclipse-menu")})if(mod)for(auto* hook:mod->getHooks())if(hook->getDisplayName().ends_with("CCScheduler::update")||hook->getDisplayName().ends_with("PlayerObject::update")||hook->getDisplayName().ends_with("PlayerObject::updateRotation"))priorities.push(matjson::makeObject({{"mod",mod->getID()},{"hook",std::string(hook->getDisplayName())},{"priority",hook->getPriority()}}));
     auto inputs=matjson::Value::array();
     for(std::size_t i=0;i<macro.inputs.size();++i){auto const& input=macro.inputs[i];inputs.push(matjson::makeObject({{"index",i},{"input-number",i+1},{"time",inputTime(input,true)},{"down",input.down},{"player2",input.player2},{"native-player1",input.nativePlayer1},{"button",input.button},{"phase",phaseName(input.phase)},{"recorded-x",input.x},{"recorded-y",input.y},{"reference",i<m_cbfCenters.size()?m_cbfCenters[i]:0}}));}
-    writeCbfTrace(matjson::makeObject({{"event","start"},{"version",Mod::get()->getVersion().toVString()},{"macro",macro.name},{"macro-file",utils::string::pathToString(selected.filename())},{"macro-hash",profile.hash},{"source-cbf",macro.cbf},{"config",profile.config.key()},{"distance",DefaultPathDistance},{"endpoint-distance-failure-policy","reject shifted candidate and retry current anchor; normal-control integrity recovery unchanged"},{"solver",SolverVersion},{"completion-policy",CompletionPolicy},{"cbf-bisection-steps",profile.config.bisectionSteps},{"cbf-boundary-guard",cbfBoundaryGuard(profile.config.bisectionSteps)},{"level",profile.level},{"macro-first",macro.first},{"macro-last",macro.last},{"macro-inputs",inputs},{"endpoint-reference-policy",EndpointReferencePolicy},{"cbf-timestamp-policy",CbfTimestampPolicy},{"cbf-clock-policy",CbfClockPolicy},{"trial-integrity-policy",TrialIntegrityPolicy},{"cbf-resume-policy",CbfResumePolicy},{"scheduler-hooks",priorities},{"clock-observer",observer?"verified CBF 1.5.0 read-only interface":observer.unwrapErr()},{"recovery-policy","checkpoint trials; one origin checkpoint rebuild on drift or failed baseline; no mandatory boundary audit"},{"integrity-recovery","one checkpoint rebuild; current-input origin trials after repeated fault; stop on further origin inconsistency"}}));
+    writeCbfTrace(matjson::makeObject({{"event","start"},{"version",Mod::get()->getVersion().toVString()},{"macro",macro.name},{"macro-file",fwc::pathText(selected.filename())},{"macro-hash",profile.hash},{"source-cbf",macro.cbf},{"config",profile.config.key()},{"distance",DefaultPathDistance},{"endpoint-distance-failure-policy","reject shifted candidate and retry current anchor; normal-control integrity recovery unchanged"},{"solver",SolverVersion},{"completion-policy",CompletionPolicy},{"cbf-bisection-steps",profile.config.bisectionSteps},{"cbf-boundary-guard",cbfBoundaryGuard(profile.config.bisectionSteps)},{"level",profile.level},{"macro-first",macro.first},{"macro-last",macro.last},{"macro-inputs",inputs},{"endpoint-reference-policy",EndpointReferencePolicy},{"cbf-timestamp-policy",CbfTimestampPolicy},{"cbf-clock-policy",CbfClockPolicy},{"trial-integrity-policy",TrialIntegrityPolicy},{"cbf-resume-policy",CbfResumePolicy},{"scheduler-hooks",priorities},{"clock-observer",observer?"verified CBF 1.5.2 read-only interface":observer.unwrapErr()},{"recovery-policy","checkpoint trials; one origin checkpoint rebuild on drift or failed baseline; no mandatory boundary audit"},{"integrity-recovery","one checkpoint rebuild; current-input origin trials after repeated fault; stop on further origin inconsistency"}}));
 }
 void Engine::observeCbfPlayerUpdate(PlayerObject* player,float dt){
     if((!running&&!replaying)||!m_cbfEnabled||!m_simulatingTick||!layer||player!=layer->m_player1||m_input>=macro.inputs.size()||pending())return;

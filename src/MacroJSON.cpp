@@ -156,6 +156,11 @@ matjson::Value encodeMacro(Macro const& m){
             {"start-x",o.startX},{"start-y",o.startY},{"seed",o.seed},{"extra-delta",o.extraDelta}});
     }
     if(m.recordEnd)j["record-end"]=boundary(*m.recordEnd);
+    if(!m.checkpoints.empty()){
+        auto points=matjson::Value::array();
+        for(auto const& point:m.checkpoints)points.push(boundary(point));
+        j["record-checkpoints"]=std::move(points);
+    }
     return j;
 }
 Macro decodeMacro(matjson::Value const& j){
@@ -203,10 +208,15 @@ Macro decodeMacro(matjson::Value const& j){
             field<float>(row,"start-x"),field<float>(row,"start-y"),field<std::uint64_t>(row,"seed"),field<double>(row,"extra-delta")};
     }
     if(j.contains("record-end"))m.recordEnd=boundary(j["record-end"]);
+    if(j.contains("record-checkpoints")){
+        auto points=j["record-checkpoints"].asArray();
+        if(!points||points.unwrap().size()>50)throw std::runtime_error("Invalid checkpoint list");
+        for(auto const& point:points.unwrap())m.checkpoints.push_back(boundary(point));
+    }
     if(auto error=validate(m);!error.empty())throw std::runtime_error(error);
     if(j.contains("optimization"))m.optimization=decodeOptimization(j["optimization"],m);
     if(version==1)upgradeLegacyRecording(m);
     return m;
 }
-matjson::Value canonicalMacro(Macro const& m){auto json=encodeMacro(m);json.erase("name");json.erase("optimization");json.erase("record-end");return json;}
+matjson::Value canonicalMacro(Macro const& m){auto json=encodeMacro(m);json.erase("name");json.erase("optimization");json.erase("record-end");json.erase("record-checkpoints");return json;}
 }

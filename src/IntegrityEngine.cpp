@@ -1,3 +1,4 @@
+#include "GeodeFiles.hpp"
 #include "Engine.hpp"
 #include <chrono>
 #include <Geode/utils/string.hpp>
@@ -52,12 +53,12 @@ bool Engine::rejectTrialIntegrity(std::string const& reason,matjson::Value const
     }
     writeCbfTrace(diagnostic);
     // Even with verbose logging off, preserve the exact invalid evidence.
-    std::error_code error;auto directory=Mod::get()->getSaveDir()/"diagnostics";fs::create_directories(directory,error);
+    std::error_code error;auto directory=Mod::get()->getSaveDir().toStdPath().unwrap()/"diagnostics";fs::create_directories(directory,error);
     if(!error){
         auto stamp=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         auto path=directory/fmt::format("integrity-{}.json",stamp);
         std::ofstream file(path,std::ios::binary|std::ios::trunc);file<<diagnostic.dump()<<'\n';
-        if(file)log::error("FWC invalid trial #{}: {}; details {}",m_input+1,reason,utils::string::pathToString(path));
+        if(file)log::error("FWC invalid trial #{}: {}; details {}",m_input+1,reason,fwc::pathText(path));
     }
     if(running){m_integrityFailure=true;requestRecovery("Trial integrity: "+reason);}
     else{status="Replay integrity: "+reason;m_action=Action::AuditFailed;}

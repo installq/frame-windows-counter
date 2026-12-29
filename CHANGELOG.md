@@ -1,3 +1,16 @@
+# v1.60.1
+
+- Fix the scroll area in Macros, Windows and Profiles on GD 2.2091. List rows now stay above the pagination controls and action buttons.
+
+# v1.60.0
+
+- Port the Windows build to Geometry Dash 2.2091 and Geode 6.2.0. Update snapshot fields and the pause menu. Use separate solver32 caches for the updated physics.
+- Update the timestamp bridge for the verified Windows Click Between Frames 1.5.2 build. Check the Cocos binary before accessing its clock.
+
+# v1.59.7
+
+- Resume rebuilds up to 50 saved recording checkpoints by replaying the recorded route. It hands control back at the last checkpoint, or the recording origin if no points were saved. Stop no longer creates a death-loop checkpoint.
+
 # v1.59.6
 
 - During macro recording, Place Checkpoint (default Z) and the practice button now queue the same full player snapshot as V. Outside recording the game handles these controls normally.

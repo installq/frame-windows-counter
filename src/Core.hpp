@@ -13,7 +13,7 @@ constexpr double TPS = 240.;
 constexpr double DefaultPathDistance = 120.;
 constexpr double EndpointDistanceFloor = 15.;
 inline constexpr char EndpointDistancePolicy[] = "max(15, abs(world-y-per-240hz-tick)*(F+1)); center distance per active player";
-constexpr int SolverVersion = 31;
+constexpr int SolverVersion = 32;
 constexpr int OptimizationVersion = 8;
 constexpr int CbfBisectionSteps = 16;
 constexpr bool validCbfBisectionSteps(int steps){return steps>=10&&steps<=20;}
@@ -102,6 +102,9 @@ struct Macro {
     bool cbf=false;
     std::optional<RecordingOrigin> origin;
     std::optional<RecordingBoundary> recordEnd;
+    // Native checkpoints contain scene pointers. Rebuild them by replaying
+    // the recorded prefix and verifying each boundary before placement.
+    std::vector<RecordingBoundary> checkpoints;
 };
 // Out-of-range, untested, observed death/alive, SWA-inferred death/alive.
 enum Outcome : int { Outside = -2, Unknown = -1, Dead = 0, Alive = 1, InferredDead = 2, InferredAlive = 3 };

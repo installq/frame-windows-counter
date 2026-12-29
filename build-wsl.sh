@@ -3,7 +3,7 @@ set -euo pipefail
 project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 cross_tools="${XDG_DATA_HOME:-${HOME}/.local/share}/Geode/cross-tools"
 build_dir="${FWC_BUILD_DIR:-/tmp/frame-window-counter-build}"
-export GEODE_SDK="$(cd -- "${project_dir}/.." && pwd -P)/.geode-sdk"
+export GEODE_SDK="${GEODE_SDK:-$(cd -- "${project_dir}/.." && pwd -P)/.geode-sdk-6.2.0}"
 export SPLAT_DIR="${SPLAT_DIR:-${cross_tools}/splat}"
 export HOST_ARCH=x64
 export CLANG_VER="${CLANG_VER:-20}"
