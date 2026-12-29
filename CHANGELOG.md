@@ -1,3 +1,7 @@
+# v1.60.2
+
+- Fix the off-screen Alignment result list on GD 2.2091. Pin the Replay statistics and count highlights to explicit anchors.
+
 # v1.60.1
 
 - Fix the scroll area in Macros, Windows and Profiles on GD 2.2091. List rows now stay above the pagination controls and action buttons.

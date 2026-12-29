@@ -2,7 +2,7 @@
 
 从零建立的 Windows x64 Geode 模组，目标环境为 **GD 2.2091 / Geode 6.2.0**。独立 ID 为 `installb.frame-window-counter`。安装包在本目录的 `installb.frame-window-counter.geode`。
 
-当前版本 **v1.60.1 / solver32**。录制从重生点开始，Replay 回到宏的起点，未通关的宏保存最多 50 个重生点。Resume 从录制起点回放并依次恢复快照，在最后一个点交还操作。没有放点或旧文件没有快照记录时，从录制起点续录。Windows 的 Show >F 同步控制列表、关卡和编辑器里的宽窗口。
+当前版本 **v1.60.2 / solver32**。录制从重生点开始，Replay 回到宏的起点，未通关的宏保存最多 50 个重生点。Resume 从录制起点回放并依次恢复快照，在最后一个点交还操作。没有放点或旧文件没有快照记录时，从录制起点续录。Windows 的 Show >F 同步控制列表、关卡和编辑器里的宽窗口。
 
 历史精度问题、崩溃原因、保存与热启动修复，以及 frame alignment、多窗口等尚存限制，见 [问题与修复记录](PROBLEMS-AND-FIXES.zh-CN.md)。
 

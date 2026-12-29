@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(FrameWindowCounter VERSION 1.60.1 LANGUAGES CXX)
+project(FrameWindowCounter VERSION 1.60.2 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(FWC_CORE_TESTS "Build the standalone measurement tests only" OFF)

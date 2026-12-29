@@ -1830,13 +1830,15 @@ void Engine::refreshStatistics(){
     float feedbackY=-(std::max(0,rows-1)+1.5f)*spacing;
     float totalHeight=-feedbackY+spacing+textHeight;
     float totalWidth=std::max({rowWidth,textWidth(formatDecimal(config.radius,2)+" frames"),textWidth(replayMillisecondsLabel(config.radius))});
+    // Statistics rows are laid out downward from this local origin.
+    node->setAnchorPoint({0,0});
     node->setPosition({8,win.height-38});
     node->setContentSize({totalWidth,totalHeight});
     node->setScale(std::min({1.f,std::max(40.f,win.height-46)/totalHeight,std::max(50.f,win.width-16)/std::max(1.f,totalWidth)}));
     int row=0;
     for(auto const& [bucket,label]:groups){
         auto* line=CCNode::create();line->setPosition({0,-row*spacing});node->addChild(line,0,100+bucket);
-        auto* flash=CCLayerColor::create({255,255,255,0},rowWidth+6,spacing);flash->setPosition({-3,-spacing});line->addChild(flash,-1,3);
+        auto* flash=CCLayerColor::create({255,255,255,0},rowWidth+6,spacing);flash->setAnchorPoint({0,0});flash->setPosition({-3,-spacing});line->addChild(flash,-1,3);
         auto rgb=histogramColor(bucket);ccColor3B color{rgb[0],rgb[1],rgb[2]};
         auto* name=OutlinedLabel::create(label+":");
         name->setAnchorPoint({1,1});name->setScale(fontScale);name->setPosition({nameWidth,0});name->setColor(color);line->addChild(name,0,1);

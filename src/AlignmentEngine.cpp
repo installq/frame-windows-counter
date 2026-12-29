@@ -17,7 +17,11 @@ class AlignmentResults : public Popup {
         if(!Popup::init(360,250))return false;
         setTitle("Alignment results");
         auto win=CCDirector::sharedDirector()->getWinSize();m_mainLayer->setScale(std::min({1.f,(win.width-20)/360.f,(win.height-20)/250.f}));
-        auto* scroll=ScrollLayer::create({320,180});scroll->setPosition({20,28});m_mainLayer->addChild(scroll);
+        auto* scroll=ScrollLayer::create({320,180});
+        // Match the panel's lower-left coordinates, including its clip region.
+        scroll->setAnchorPoint({0,0});
+        scroll->setPosition({20,28});
+        m_mainLayer->addChild(scroll);
         auto* content=scroll->m_contentLayer;float height=std::max(180.f,float(rows.size())*18);
         content->setContentSize({320,height});
         for(std::size_t i=0;i<rows.size();++i){
