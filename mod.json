@@ -3,7 +3,7 @@
     "gd": { "win": "2.2091" },
     "id": "installb.frame-window-counter",
     "name": "Frame Window Counter",
-    "version": "v1.60.2",
+    "version": "v1.60.5",
     "developer": "installb",
     "description": "Record native 240 Hz macros, measure click/release timing windows with native or CBF physics, and optimize timing with checkpoint retries and resumable progress.",
     "tags": ["gameplay", "utility", "offline"],
@@ -24,7 +24,8 @@
         "replay-dings": {"type": "bool", "name": "Frame-window dings during Replay", "description": "Play a pitch-coded ding at each measured input during macro Replay. 5-6f uses the original sound; narrower windows sound lower.", "default": true},
         "ding-volume": {"type": "float", "name": "Frame-window ding volume", "description": "Relative to the game's sound-effects volume.", "default": 1.0, "min": 0.0, "max": 1.0},
         "cbf-bisection-steps": {"type": "int", "name": "CBF bisection iterations", "description": "Boundary search precision for CBF Fast and Alignment. Higher values take more trials.", "default": 16, "min": 10, "max": 20, "control": {"arrows": true}},
-        "marker-decimals": {"type": "int", "name": "Frame-window marker decimal places", "description": "Precision of automatic labels in the level and editor. The Windows list shows two decimals.", "default": 1, "min": 1, "max": 2, "control": {"arrows": true}},
+        "marker-left": {"type": "bool", "name": "Show frame-window labels on the left", "description": "Place labels to the left of markers in gameplay and the editor. Off places them on the right.", "default": false},
+        "marker-decimals": {"type": "int", "name": "Frame-window marker decimal places", "description": "Fast uses whole frames. Other modes use this precision in the level and editor and two decimals in Windows.", "default": 1, "min": 1, "max": 2, "control": {"arrows": true}},
         "marker-label-size": {"type": "float", "name": "Frame-window label size", "description": "Scale of FW labels, Replay statistics and frames/ms feedback.", "default": 1.8, "min": 0.5, "max": 4.0},
         "marker-symbol-size": {"type": "float", "name": "Circle / diamond size", "description": "Scale of the click circles and release diamonds.", "default": 1.35, "min": 0.5, "max": 4.0, "control": {"arrow-step": 0.05, "big-arrow-step": 0.5, "slider-step": 0.05}}
     }

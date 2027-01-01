@@ -1880,7 +1880,7 @@ void shiftedHorizonAndRecovery(){
 #undef FWC_STATE_TEST
         } m_gameState;
         std::array<float,2000> m_varianceValues{};
-        std::uint64_t m_randomSeed=17,m_replayRandSeed=23;
+        std::uint64_t m_recordSeed=42,m_randomSeed=17,m_replayRandSeed=23;
         int m_currentStep=480;
         std::vector<int> nativeWorkingSet{4,5};
     } layer;
@@ -1892,13 +1892,13 @@ void shiftedHorizonAndRecovery(){
 #define FWC_STATE_CHANGE(name) layer.m_gameState.name=-layer.m_gameState.name;
     FWC_GAME_STATE_FIELDS(FWC_STATE_CHANGE)
 #undef FWC_STATE_CHANGE
-    layer.m_varianceValues.fill(0);layer.m_randomSeed=99;layer.m_replayRandSeed=100;layer.m_currentStep=2160;layer.nativeWorkingSet={8,9};saved.restore(&layer);
+    layer.m_varianceValues.fill(0);layer.m_recordSeed=0;layer.m_randomSeed=99;layer.m_replayRandSeed=100;layer.m_currentStep=2160;layer.nativeWorkingSet={8,9};saved.restore(&layer);
     int expected=0;
 #define FWC_STATE_VERIFY(name) check(layer.m_gameState.name==++expected,"every game-state field is independently restored, including portal, dual and clock state");
     FWC_GAME_STATE_FIELDS(FWC_STATE_VERIFY)
 #undef FWC_STATE_VERIFY
     check(expected==159,"every distinct Windows GJGameState field is covered exactly once");
-    check(layer.m_varianceValues[1999]==.75f&&layer.m_randomSeed==17&&layer.m_replayRandSeed==23&&layer.m_currentStep==480,"level snapshot restores the whole variance table, seeds and step counter");
+    check(layer.m_varianceValues[1999]==.75f&&layer.m_recordSeed==42&&layer.m_randomSeed==17&&layer.m_replayRandSeed==23&&layer.m_currentStep==480,"level snapshot restores the whole variance table, seeds and step counter");
     check(layer.nativeWorkingSet==std::vector<int>({8,9}),"native rebuilt scene/collision pointer lists are never overwritten");
     struct RichState:Layer::State {std::map<int,int> m_activatedObjectIDs;std::vector<int> m_dynamicMoveActions;};
     RichState state;state.m_activatedObjectIDs={{12,1}};state.m_dynamicMoveActions={7,8};
@@ -2491,9 +2491,13 @@ void configurableMarkerPrecision(){
     check(markers[0].width==10.9879302978515625&&encodeProfile(profile,macro).dump()==savedData,"display precision never changes measured data or feedback widths");
     profile.results[0].windows={{0,.499,.499,false,false,true}};
     markers=windowMarkers(profile,macro);check(markerDisplay(markers[0],false,2)=="0.50"&&histogramBucket(*markers[0].width)==0,"two-decimal labels do not double-round colors and statistics");
-    profile.config.cbf=false;profile.results[0].accurateWidth=4;
+    profile.config.cbf=false;
+    profile.results[0].windows={{0,3,4,false,false,true},{5,6,2,false,false,false}};
+    markers=windowMarkers(profile,macro);
+    check(markerDisplay(markers[0],false,1)=="4+2"&&markerDisplay(markers[0],false,2)=="4+2","Fast ignores marker precision");
+    profile.config.accurate=true;profile.results[0].accurateWidth=4;
     markers=windowMarkers(profile,macro);check(markerDisplay(markers[0],false,2)=="4.00"&&markerDisplay(markers[0],false,1)=="4.0","integer accurate widths obey the marker precision setting too");
-    profile.results[0].accurateWidth.reset();profile.config.cbf=true;
+    profile.results[0].accurateWidth.reset();profile.config.accurate=false;profile.config.cbf=true;
     profile.results[0].windows={{0,1.234,1.234,true,false,true},{2,4.345,2.345,false,false,false}};
     profile.results[0].releaseComparison=ReleaseComparison{false,{},{{0,3.456,3.456,false,false,true}}};
     markers=windowMarkers(profile,macro);
@@ -2517,6 +2521,22 @@ int main(int argc,char** argv){try{
         auto legacy=canonicalMacro(segment).dump();
         check(canonicalMacro(decodeMacro(encodeMacro(segment))).dump()==legacy,"legacy recordings keep their canonical identity");
         segment.origin=RecordingOrigin{RecordingOrigin::Kind::StartPos,{40,40./240.,120,105,0},120,105,12345,.0001};
+        auto legacyOrigin=encodeMacro(segment);
+        check(encodeMacro(decodeMacro(legacyOrigin)).dump()==legacyOrigin.dump(),"legacy origins keep their original encoding");
+        segment.origin->levelSeeds=LevelSeeds{123,456,789};
+        segment.draws[72]={{42,1234567},{46,9999}};
+        segment.draws[12]={{-1,UINT64_MAX}};
+        auto randomReplay=decodeMacro(encodeMacro(segment));
+        check(randomReplay.origin->levelSeeds==segment.origin->levelSeeds&&randomReplay.draws==segment.draws,"trigger draws and origin RNG survive saving");
+        TriggerTape tape{{7,{{-1,11},{45,22},{45,33}}},{9,{{41,77},{52,88}}}};
+        auto cursor=drawsBefore(tape,40);
+        check(nextDraw(tape,cursor,7)==22&&nextDraw(tape,cursor,9)==77,"independent triggers can be reordered after a shifted input");
+        auto anchor=cursor;
+        check(nextDraw(tape,cursor,7)==33&&!nextDraw(tape,cursor,7),"same tick draws retain their order");
+        cursor=anchor;
+        check(nextDraw(tape,cursor,7)==33,"another trial at the same checkpoint reproduces the draw");
+        truncateDraws(tape,anchor);
+        check(tape[7].size()==2&&tape[9].size()==1&&tape[7].front().seed==11,"rewind removes the abandoned branch and keeps initial draws");
         auto identity=canonicalMacro(segment).dump();
         segment.recordEnd=RecordingBoundary{80,80./240.,180,115,-.2};
         segment.checkpoints={{45,45./240.,130,105,0},{67,67./240.,160,110,2}};

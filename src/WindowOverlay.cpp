@@ -20,7 +20,7 @@ std::vector<WindowMarker> windowMarkers(Profile const& profile,Macro const& macr
         auto const& input=macro.inputs[result.index];
         auto label=[&](bool comparison,int decimals){
             if(result.ignored&&result.display.empty()&&result.customLabel.empty())return ">"+std::to_string(profile.config.radius);
-            return markerLabel(result,true,comparison,decimals);
+            return markerLabel(result,!profile.config.wholeFrames(),comparison,decimals);
         };
         rows.push_back({result.index,input.down,result.hasPosition?result.x:input.x,result.hasPosition?result.y:input.y,
             label(false,2),label(true,2),feedbackWidth(result),label(false,1),label(true,1),!visibleMeasurement(result,profile.config.radius)});
@@ -52,11 +52,13 @@ bool upgradeOverlayLabels(WindowOverlay& overlay,matjson::Value const& profile){
             values.emplace(value.index,std::move(value));
         }
         auto updated=overlay;
-        for(auto& marker:updated.markers)if(marker.oneDecimalLabel.empty()){
+        bool decimals=field.operator()<std::string>(profile,"mode")!="fast";
+        for(auto& marker:updated.markers)if(marker.oneDecimalLabel.empty()||!overlay.modeAware){
             auto found=values.find(marker.index);if(found==values.end())return false;auto const& value=found->second;
-            marker.label=markerLabel(value,true,false,2);marker.comparisonLabel=markerLabel(value,true,true,2);
-            marker.oneDecimalLabel=markerLabel(value,true,false,1);marker.oneDecimalComparisonLabel=markerLabel(value,true,true,1);
+            marker.label=markerLabel(value,decimals,false,2);marker.comparisonLabel=markerLabel(value,decimals,true,2);
+            marker.oneDecimalLabel=markerLabel(value,decimals,false,1);marker.oneDecimalComparisonLabel=markerLabel(value,decimals,true,1);
         }
+        updated.modeAware=true;
         bool changed=updated!=overlay;overlay=std::move(updated);return changed;
     }catch(std::exception const&){return false;}
 }
@@ -69,12 +71,12 @@ matjson::Value encodeWindowOverlay(WindowOverlay const& overlay){
         if(row.wide)value["wide"]=true;
         value["width"]=row.width?matjson::Value(*row.width):matjson::Value(nullptr);rows.push(value);
     }
-    return matjson::makeObject({{"format","installb.fw-overlay"},{"version",1},{"level-key",overlay.levelKey},{"level-revision",overlay.revision},{"source",overlay.source},{"markers",rows}});
+    return matjson::makeObject({{"format","installb.fw-overlay"},{"version",1},{"level-key",overlay.levelKey},{"level-revision",overlay.revision},{"source",overlay.source},{"mode-aware",overlay.modeAware},{"markers",rows}});
 }
 WindowOverlay decodeWindowOverlay(matjson::Value const& json,std::string const& expectedKey){
     auto field=[&]<class T>(matjson::Value const& value,char const* key){auto result=value[key].as<T>();if(!result)throw std::runtime_error(std::string("Invalid editor overlay field: ")+key);return result.unwrap();};
     if(field.operator()<std::string>(json,"format")!="installb.fw-overlay"||field.operator()<int>(json,"version")!=1)throw std::runtime_error("Unsupported editor overlay");
-    WindowOverlay overlay;overlay.levelKey=field.operator()<std::string>(json,"level-key");overlay.revision=field.operator()<std::string>(json,"level-revision");overlay.source=field.operator()<std::string>(json,"source");
+    WindowOverlay overlay;overlay.modeAware=json.contains("mode-aware")&&field.operator()<bool>(json,"mode-aware");overlay.levelKey=field.operator()<std::string>(json,"level-key");overlay.revision=field.operator()<std::string>(json,"level-revision");overlay.source=field.operator()<std::string>(json,"source");
     if(overlay.levelKey.empty()||overlay.levelKey!=expectedKey||overlay.source.empty())throw std::runtime_error("Editor overlay belongs to another level or has no source");
     auto rows=field.operator()<std::vector<matjson::Value>>(json,"markers");if(rows.size()>2'000'000)throw std::runtime_error("Too many editor markers");
     std::set<std::size_t> seen;

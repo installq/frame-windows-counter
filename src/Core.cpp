@@ -617,7 +617,7 @@ std::vector<Window> segments(std::vector<int> const& data, Bounds const& b, int 
     return out;
 }
 std::string formatDecimal(double value,int decimals){
-    int digits=decimals==1?1:2;double factor=digits==1?10.:100.;
+    int digits=std::clamp(decimals,0,2);double factor=digits==0?1.:digits==1?10.:100.;
     std::ostringstream out;out<<std::fixed<<std::setprecision(digits)<<std::round(value*factor)/factor;return out.str();
 }
 std::string format(Measurement const& m, bool cbf,bool showComparison,int decimals) {

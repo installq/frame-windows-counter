@@ -41,6 +41,7 @@ public:
     fs::path selected;
     std::string status = "Choose or record a native macro";
     bool running = false, recording = false, replaying = false, debug = false, injecting = false;
+    void randomTrigger(GJBaseGameLayer*,GameObject*);
     bool clocked() const {return running||recording||replaying;}
     bool skipRendering() const {
         if(!running||replaying||debug)return false;
@@ -99,7 +100,15 @@ public:
     void endInputDispatch(){if(m_dispatchDepth>0)--m_dispatchDepth;}
     void suppressRecording(bool suppress){if(suppress)++m_recordingSuppression;else if(m_recordingSuppression>0)--m_recordingSuppression;}
     void discardMenuInputs(){if(recording&&layer)layer->m_queuedButtons.clear();}
-    void beginReset(){m_resetting=true;if(!m_internalReset)m_loadedPractice=nullptr;}
+    void beginReset(){
+        m_resetting=true;
+        if(!m_internalReset){
+            m_loadedPractice=nullptr;
+            if(recording&&layer->m_checkpointArray&&layer->m_checkpointArray->count()==0){
+                m_drawCursor.clear();m_playInitialDraws=true;
+            }
+        }
+    }
     void resetObserved();
     void onComplete();
     bool onEndAnimation(); // true: consume the request before native side effects
@@ -271,6 +280,12 @@ private:
     bool m_rebuilding=false,m_freshAnchor=false;
     geode::Ref<CheckpointObject> m_runStart;
     std::optional<std::uint64_t> m_startSeed;
+    TriggerCursor m_drawCursor;
+    TriggerTape m_initialDraws;
+    bool m_captureInitialDraws=false,m_playInitialDraws=false;
+    void resetWithRandomOrigin();
+    void restoreRandomOrigin();
+    void startRandomPlayback(Frame start);
     std::string recoveryKey() const;
     bool requestRecovery(std::string const& reason);
     void recoverInput();
@@ -318,6 +333,7 @@ private:
     geode::WeakRef<cocos2d::CCNodeRGBA> m_replayFrameLabel,m_replayMsLabel;
     ReplayFeedbackLines m_replayFeedback;
     ReplayStatistics m_replayStatistics;
+    bool m_replayHasWindows=false;
     void releaseAnchor();
     bool trimCheckpoints(bool reserveSlot=false);
     void closeSession();

@@ -1,3 +1,15 @@
+# v1.60.5
+
+- Hide Replay statistics during and after playback when the profile has no countable windows.
+
+# v1.60.4
+
+- Record native Random and Advanced Random trigger draws, restore the recorded seeds in Replay and Run, and rewind trigger sequences with practice checkpoints.
+
+# v1.60.3
+
+- Display Fast widths as integers and allow left or right marker labels in gameplay and the editor.
+
 # v1.60.2
 
 - Fix the off-screen Alignment result list on GD 2.2091. Pin the Replay statistics and count highlights to explicit anchors.

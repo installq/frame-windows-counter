@@ -9,6 +9,8 @@
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/EffectGameObject.hpp>
+#include <Geode/modify/RandTriggerGameObject.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/UILayer.hpp>
@@ -44,6 +46,7 @@ $on_mod(Loaded){
     if(!reset)log::warn("Could not register settings reset fix: {}",reset.unwrapErr());
     listenForSettingChanges<bool>("skip-run-rendering",[](bool){fwc::syncRunRendering();Engine::get().flushVisuals();});
     listenForSettingChanges<bool>("always-show-windows",[](bool){Engine::get().refreshMarkers();});
+    listenForSettingChanges<bool>("marker-left",[](bool){Engine::get().refreshMarkers();fwc::EditorWindows::get().refresh();});
     listenForSettingChanges<int64_t>("marker-decimals",[](int64_t){Engine::get().refreshMarkers();fwc::EditorWindows::get().refresh();});
     listenForSettingChanges<double>("marker-label-size",[](double){Engine::get().refreshMarkers();fwc::EditorWindows::get().refresh();});
     listenForSettingChanges<double>("marker-symbol-size",[](double){Engine::get().refreshMarkers();fwc::EditorWindows::get().refresh();});
@@ -105,6 +108,20 @@ class $modify(FWCScheduler,CCScheduler){
             // Keep F7/F8 and the OS responsive, regardless of the batch setting.
             if(std::chrono::steady_clock::now()-begin>std::chrono::milliseconds(12))break;
         }
+    }
+};
+// Only the two native random selectors consume a recorded draw. A shifted
+// input can change the frame and order in which the selectors are visited.
+class $modify(FWCRandom,EffectGameObject){
+    void triggerObject(GJBaseGameLayer* game,int id,std::vector<int> const* keys){
+        if(m_objectID==1912)Engine::get().randomTrigger(game,this);
+        EffectGameObject::triggerObject(game,id,keys);
+    }
+};
+class $modify(FWCAdvancedRandom,RandTriggerGameObject){
+    void triggerObject(GJBaseGameLayer* game,int id,std::vector<int> const* keys){
+        if(m_objectID==2068)Engine::get().randomTrigger(game,this);
+        RandTriggerGameObject::triggerObject(game,id,keys);
     }
 };
 class $modify(FWCBase,GJBaseGameLayer){

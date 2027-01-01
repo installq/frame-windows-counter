@@ -292,7 +292,7 @@ void Panel::refresh(bool center,bool preserveScroll){
             auto* editor=TextInput::create(140,r.ignored?">F (skipped)":"FW","chatFont.fnt");
             editor->setFilter("0123456789.+*> ");editor->setMaxCharCount(80);editor->setScale(.60f);editor->setPosition({200.f,y});
             auto it=m_drafts.find(i);
-            editor->setString(it==m_drafts.end()?(r.ignored?r.display:format(r,true,false,2)):it->second);
+            editor->setString(it==m_drafts.end()?(r.ignored?r.display:format(r,!e.profile.config.wholeFrames(),false,2)):it->second);
             editor->setCallback([this,i](std::string const& value){m_drafts[i]=value;});content->addChild(editor,3);
         }else if(macros){
             auto const& path=m_files[row];

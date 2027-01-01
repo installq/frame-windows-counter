@@ -43,14 +43,17 @@ bool Engine::rewindMeasurementStart(bool startPosOrigin){
     m_endpointTime.reset();m_cbfPending.clear();m_cbfBoundaryInputs.clear();m_evidence={};m_completion.reset();m_simulatingTick=false;m_inTick=false;
     layer->m_queuedButtons.clear();layer->m_hasCompletedLevel=false;layer->m_levelEndAnimationStarted=false;
     auto generation=sessionGeneration();m_loadedPractice=nullptr;m_preparingTask=true;m_internalReset=true;
-    layer->resetLevel();m_internalReset=false;
+    if(!origin&&!startPosOrigin)resetWithRandomOrigin();
+    else layer->resetLevel();
+    m_internalReset=false;
     if(generation==sessionGeneration()&&currentLayer())if(auto cp=m_loadedPractice.lock())checkpointLoaded(layer,cp.data());
     m_preparingTask=false;m_loadedPractice=nullptr;
     if(generation!=sessionGeneration()||!currentLayer())return false;
     restoreCheckpointOrder(layer->m_checkpointArray,*order);
     m_frame=frame();
     if(!startPosOrigin&&m_frame!=macro.first){log::error("FWC recovery needs macro origin f{}, native reset reached f{}",macro.first,m_frame);return false;}
-    if(m_startSeed)GameToolbox::fast_srand(*m_startSeed);
+    if(!startPosOrigin)restoreRandomOrigin();
+    else startRandomPlayback(m_frame);
     auto states=capturePlayers();
     for(int i=0;!startPosOrigin&&i<2;++i)if(auto* player=i?layer->m_player2:layer->m_player1){
         auto& state=states[i];

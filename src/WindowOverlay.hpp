@@ -16,6 +16,7 @@ struct WindowMarker {
 struct WindowOverlay {
     std::string levelKey,revision,source;
     std::vector<WindowMarker> markers;
+    bool modeAware=true;
     bool operator==(WindowOverlay const&) const = default;
 };
 bool displayableWindow(Measurement const&,int radius,bool showWide);

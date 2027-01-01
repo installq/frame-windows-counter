@@ -79,7 +79,7 @@ Result<> Engine::startAlignment(bool debugStart){
     m_prefixAudit.reset();m_integrityFailure=false;m_auditReferences=false;m_referenceMismatch=false;
     m_referencePath.clear();m_prefixTrial.reset();m_recoveryBudget.clear();m_originTrialsKey.clear();
     m_rebuilding=false;m_freshAnchor=false;m_runStart=nullptr;m_startSeed.reset();
-    if(m_frame==macro.first)m_startSeed=GameToolbox::getfast_srand();
+    startRandomPlayback(m_frame);
     if(!startPosOrigin&&macro.first>0)for(auto* point:CCArrayExt<CheckpointObject*>(layer->m_checkpointArray))
         if(point&&std::llround(point->m_gameState.m_levelTime*TPS)==macro.first){m_runStart=point;break;}
     running=true;replaying=false;debug=debugStart||Mod::get()->getSettingValue<bool>("debug");

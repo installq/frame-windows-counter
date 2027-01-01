@@ -25,7 +25,7 @@ std::optional<WindowOverlay> EditorWindows::latest(std::string const& key){
     if(!saved){log::warn("FWC editor overlay: {}",saved.unwrapErr());return {};}
     if(saved.unwrap()){
         auto overlay=*saved.unwrap();
-        if(std::any_of(overlay.markers.begin(),overlay.markers.end(),[](auto const& marker){return marker.oneDecimalLabel.empty();})&&fs::path(overlay.source).filename()==fs::path(overlay.source)){
+        if((!overlay.modeAware||std::any_of(overlay.markers.begin(),overlay.markers.end(),[](auto const& marker){return marker.oneDecimalLabel.empty();}))&&fs::path(overlay.source).filename()==fs::path(overlay.source)){
             auto profile=file::readJson(asp::fs::Path::fromStdPath(profileDirectory()/overlay.source));if(profile)upgradeOverlayLabels(overlay,profile.unwrap());
         }
         m_latest.emplace(key,overlay);return overlay;
@@ -60,11 +60,12 @@ public:
     static MarkerCaption* create(std::string const& text,ccColor3B color,float offset){
         auto* node=new MarkerCaption;
         if(!node->init()){delete node;return nullptr;}
-        node->m_offset=offset;
+        bool left=Mod::get()->getSettingValue<bool>("marker-left");
+        node->m_offset=left?-offset:offset;
         node->m_label=OutlinedLabel::create(text);
         node->m_label->setColor(color);
         node->m_label->setScale(.32f*float(Mod::get()->getSettingValue<double>("marker-label-size")));
-        node->m_label->setAnchorPoint({0,.5f});node->m_label->setPosition({offset,offset});
+        node->m_label->setAnchorPoint({left?1.f:0.f,.5f});node->m_label->setPosition({node->m_offset,offset});
         node->addChild(node->m_label);node->autorelease();return node;
     }
     void visit() override{
@@ -73,7 +74,7 @@ public:
         // Place toward the screen middle using the marker's current center,
         // after camera transforms, rather than testing the label's top edge.
         bool below=convertToWorldSpace({0,0}).y>=CCDirector::sharedDirector()->getWinSize().height*.5f;
-        m_label->setPosition({m_offset,below?-m_offset:m_offset});
+        m_label->setPosition({m_offset,below?-std::abs(m_offset):std::abs(m_offset)});
         CCNode::visit();
     }
 };

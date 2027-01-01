@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <algorithm>
+#include <map>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -82,6 +84,38 @@ struct RecordingBoundary {
     float x=0,y=0;
     double velocityY=0;
 };
+struct LevelSeeds {
+    std::uint64_t random,record,replay;
+    bool operator==(LevelSeeds const&) const = default;
+};
+struct TriggerDraw {
+    Frame frame;
+    std::uint64_t seed;
+    bool operator==(TriggerDraw const&) const = default;
+};
+using TriggerTape=std::map<int,std::vector<TriggerDraw>>;
+using TriggerCursor=std::map<int,std::size_t>;
+// A selector may be visited repeatedly, even twice in one physics tick.
+// A new trial can reach the same selector earlier or later than the recording.
+inline std::optional<std::uint64_t> nextDraw(TriggerTape const& tape,TriggerCursor& cursor,int object){
+    auto row=tape.find(object);
+    if(row==tape.end())return {};
+    auto& pos=cursor[object];
+    if(pos>=row->second.size())return {};
+    return row->second[pos++].seed;
+}
+inline TriggerCursor drawsBefore(TriggerTape const& tape,Frame start){
+    TriggerCursor cursor;
+    for(auto const& [index,draws]:tape){
+        auto next=std::lower_bound(draws.begin(),draws.end(),start,[](auto const& draw,Frame f){return draw.frame<f;});
+        if(next!=draws.begin())cursor[index]=std::size_t(next-draws.begin());
+    }
+    return cursor;
+}
+inline void truncateDraws(TriggerTape& tape,TriggerCursor const& cursor){
+    std::erase_if(tape,[&](auto const& row){return !cursor.contains(row.first)||!cursor.at(row.first);});
+    for(auto& [index,draws]:tape)draws.resize(std::min(draws.size(),cursor.at(index)));
+}
 struct RecordingOrigin {
     enum class Kind {Level, StartPos, Checkpoint};
     Kind kind=Kind::Level;
@@ -89,6 +123,7 @@ struct RecordingOrigin {
     float startX=0,startY=0;
     std::uint64_t seed=0;
     double extraDelta=0;
+    std::optional<LevelSeeds> levelSeeds;
 };
 struct Macro {
     std::string name, level;
@@ -101,6 +136,7 @@ struct Macro {
     std::optional<OptimizationProgress> optimization;
     bool cbf=false;
     std::optional<RecordingOrigin> origin;
+    TriggerTape draws;
     std::optional<RecordingBoundary> recordEnd;
     // Native checkpoints contain scene pointers. Rebuild them by replaying
     // the recorded prefix and verifying each boundary before placement.
@@ -142,6 +178,7 @@ struct Config {
     int bisectionSteps = CbfBisectionSteps;
     bool operator==(Config const&) const = default;
     std::string key(bool includePrecision=true) const;
+    bool wholeFrames() const {return !cbf&&!accurate&&!optimize;}
     std::string mode() const {return optimize?"optimize":accurate?"accurate":cbf?"cbf fast":"fast";}
 };
 struct AccurateCalc {

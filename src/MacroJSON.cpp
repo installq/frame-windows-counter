@@ -155,6 +155,16 @@ matjson::Value encodeMacro(Macro const& m){
         j["record-origin"]=matjson::makeObject({{"kind",int(o.kind)},{"state",boundary(o.state)},
             {"start-x",o.startX},{"start-y",o.startY},{"seed",o.seed},{"extra-delta",o.extraDelta}});
     }
+    if(m.origin&&m.origin->levelSeeds){
+        auto const& seeds=*m.origin->levelSeeds;
+        j["level-seeds"]=matjson::makeObject({{"random",seeds.random},{"record",seeds.record},{"replay",seeds.replay}});
+    }
+    if(!m.draws.empty()){
+        auto events=matjson::Value::array();
+        for(auto const& [object,draws]:m.draws)for(auto const& draw:draws)
+            events.push(matjson::makeObject({{"object",object},{"frame",draw.frame},{"seed",draw.seed}}));
+        j["trigger-draws"]=std::move(events);
+    }
     if(m.recordEnd)j["record-end"]=boundary(*m.recordEnd);
     if(!m.checkpoints.empty()){
         auto points=matjson::Value::array();
@@ -206,6 +216,20 @@ Macro decodeMacro(matjson::Value const& j){
         if(kind<0||kind>2)throw std::runtime_error("Unknown recording origin");
         m.origin=RecordingOrigin{static_cast<RecordingOrigin::Kind>(kind),boundary(row["state"]),
             field<float>(row,"start-x"),field<float>(row,"start-y"),field<std::uint64_t>(row,"seed"),field<double>(row,"extra-delta")};
+    }
+    if(j.contains("level-seeds")){
+        if(!m.origin)throw std::runtime_error("Missing random state origin");
+        auto const& seeds=j["level-seeds"];
+        m.origin->levelSeeds=LevelSeeds{field<std::uint64_t>(seeds,"random"),field<std::uint64_t>(seeds,"record"),field<std::uint64_t>(seeds,"replay")};
+    }
+    if(j.contains("trigger-draws")){
+        for(auto const& event:field<std::vector<matjson::Value>>(j,"trigger-draws")){
+            int index=field<int>(event,"object");
+            auto& draws=m.draws[index];
+            auto time=field<Frame>(event,"frame");
+            if(index<0||time< -1||(!draws.empty()&&time<draws.back().frame))throw std::runtime_error("Invalid random trigger sequence");
+            draws.push_back({time,field<std::uint64_t>(event,"seed")});
+        }
     }
     if(j.contains("record-end"))m.recordEnd=boundary(j["record-end"]);
     if(j.contains("record-checkpoints")){

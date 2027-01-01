@@ -25,11 +25,14 @@ Result<> Engine::rewindOptimizeOrigin(){
     // Temporarily choose a matching practice origin, or GD's native StartPos
     // when none exists. Keep every original point retained and restore order.
     layer->m_checkpointArray->removeAllObjects();if(origin)layer->m_checkpointArray->addObject(origin);
-    auto generation=sessionGeneration();m_preparingTask=true;m_internalReset=true;layer->resetLevel();m_internalReset=false;
+    auto generation=sessionGeneration();m_preparingTask=true;m_internalReset=true;
+    if(origin)layer->resetLevel();else resetWithRandomOrigin();
+    m_internalReset=false;
     if(generation==sessionGeneration()&&currentLayer())if(auto checkpoint=m_loadedPractice.lock())checkpointLoaded(layer,checkpoint.data());
     m_preparingTask=false;m_loadedPractice=nullptr;
     if(generation!=sessionGeneration()||!currentLayer())return Err("Level changed while rewinding optimize");
     restoreCheckpointOrder(layer->m_checkpointArray,*order);
+    restoreRandomOrigin();
     if(frame()!=macro.first)return Err("Optimize needs the macro's recorded origin (f{}); restore its checkpoint/StartPos and Run again (current f{})",macro.first,frame());
     return Ok();
 }

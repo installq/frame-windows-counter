@@ -146,14 +146,14 @@ std::array<Engine::PlayerState,2> const* Engine::checkpointPlayers(PlayLayer* p,
 void Engine::checkpointCreated(PlayLayer* p,CheckpointObject* point){
     if(!recording||!owns(p)||!point||running||replaying||m_internalReset||dead(p))return;
     std::erase_if(m_practiceStates,[](auto const& entry){return !entry.second.point.lock();});
-    PracticeState saved{WeakRef<CheckpointObject>(point),capturePlayers(),GameToolbox::getfast_srand(),p->m_extraDelta};saved.level.capture(p);
+    PracticeState saved{WeakRef<CheckpointObject>(point),capturePlayers(),GameToolbox::getfast_srand(),p->m_extraDelta};saved.level.capture(p);saved.level.draws=m_drawCursor;
     m_practiceStates.insert_or_assign(point,std::move(saved));
 }
 void Engine::checkpointLoaded(PlayLayer* p,CheckpointObject* point){
     auto* states=checkpointPlayers(p,point);if(!states)return;
     for(int i=0;i<2;++i)if(auto* player=i?p->m_player2:p->m_player1)if(!restorePlayerState(player,(*states)[i])&&recording){status="Custom checkpoint dash rotation could not be restored";m_action=Action::RecordFailed;}
     if(!m_internalReset||m_preparingTask){
-        auto const& saved=m_practiceStates.at(point);saved.level.restore(p);GameToolbox::fast_srand(saved.seed);p->m_extraDelta=saved.extraDelta;
+        auto const& saved=m_practiceStates.at(point);saved.level.restore(p);m_drawCursor=saved.level.draws;GameToolbox::fast_srand(saved.seed);p->m_extraDelta=saved.extraDelta;
     }
 }
 void Engine::beforePlayerCheckpointLoad(PlayerObject* player,PlayerCheckpoint* point){
@@ -389,6 +389,52 @@ bool Engine::recordingBoundaryMatches(RecordingBoundary const& expected) const{
         std::abs(actual.x-expected.x)<.002f&&std::abs(actual.y-expected.y)<.002f&&
         std::abs(actual.velocityY-expected.velocityY)<1e-5;
 }
+void Engine::randomTrigger(GJBaseGameLayer* game,GameObject* trigger){
+    if(game!=layer||!game->m_objects)return;
+    bool resetDraw=m_captureInitialDraws||m_playInitialDraws;
+    if(!resetDraw&&(!clocked()||m_resetting||m_internalReset))return;
+    if(!recording&&!m_captureInitialDraws&&macro.draws.empty())return;
+    // The native unique ID changes after reopening a level. The object
+    // array index identifies the same placed object in the same revision.
+    auto index=game->m_objects->indexOfObject(trigger);
+    if(index>=game->m_objects->count())return;
+    if(m_captureInitialDraws){
+        m_initialDraws[int(index)].push_back({-1,GameToolbox::getfast_srand()});
+    }else if(recording&&!resetDraw){
+        auto& draws=m_recorder.macro.draws[int(index)];
+        draws.push_back({frame(),GameToolbox::getfast_srand()});
+        m_drawCursor[int(index)]=draws.size();
+    }else{
+        auto const& tape=recording?m_recorder.macro.draws:macro.draws;
+        if(auto seed=nextDraw(tape,m_drawCursor,int(index)))GameToolbox::fast_srand(*seed);
+    }
+}
+void Engine::resetWithRandomOrigin(){
+    m_drawCursor.clear();
+    m_playInitialDraws=true;
+    layer->resetLevel();
+    m_playInitialDraws=false;
+}
+void Engine::restoreRandomOrigin(){
+    m_drawCursor=drawsBefore(macro.draws,macro.first);
+    if(macro.origin){
+        auto const& origin=*macro.origin;
+        if(origin.levelSeeds){
+            layer->m_randomSeed=origin.levelSeeds->random;
+            layer->m_recordSeed=origin.levelSeeds->record;
+            layer->m_replayRandSeed=origin.levelSeeds->replay;
+        }
+        GameToolbox::fast_srand(origin.seed);
+    }else if(m_startSeed)GameToolbox::fast_srand(*m_startSeed);
+}
+void Engine::startRandomPlayback(Frame start){
+    if(start==macro.first){
+        if(!m_startSeed)m_startSeed=GameToolbox::getfast_srand();
+        restoreRandomOrigin();
+        return;
+    }
+    m_drawCursor=drawsBefore(macro.draws,start);
+}
 Result<> Engine::restoreMacroOrigin(){
     using Kind=RecordingOrigin::Kind;
     auto* currentStart=layer->m_startPosObject;
@@ -487,7 +533,8 @@ Result<> Engine::record(bool newMacro){
     Ref<CheckpointObject> originPoint;
     if(layer->m_isPracticeMode&&layer->m_checkpointArray&&layer->m_checkpointArray->count())
         originPoint=static_cast<CheckpointObject*>(layer->m_checkpointArray->lastObject());
-    layer->resetLevel();m_internalReset=false;
+    m_initialDraws.clear();m_captureInitialDraws=!originPoint;
+    layer->resetLevel();m_captureInitialDraws=false;m_internalReset=false;
     if(generation==sessionGeneration()&&currentLayer())if(auto point=m_loadedPractice.lock())checkpointLoaded(layer,point.data());
     m_preparingTask=false;m_loadedPractice=nullptr;
     if(generation!=sessionGeneration()||!currentLayer()||dead(layer)){
@@ -506,6 +553,9 @@ Result<> Engine::record(bool newMacro){
     using Kind=RecordingOrigin::Kind;
     source.origin=RecordingOrigin{originPoint?Kind::Checkpoint:start?Kind::StartPos:Kind::Level,recordingBoundary(),
         start?start->getPositionX():0.f,start?start->getPositionY():0.f,GameToolbox::getfast_srand(),layer->m_extraDelta};
+    source.origin->levelSeeds=LevelSeeds{layer->m_randomSeed,layer->m_recordSeed,layer->m_replayRandSeed};
+    source.draws=std::move(m_initialDraws);
+    m_drawCursor=drawsBefore(source.draws,source.first);
     source.recordEnd=source.origin->state;
     auto path=macroDirectory()/(std::to_string(stamp)+".fwmacro.json");
     auto written=writeMacro(path,source);
@@ -577,6 +627,7 @@ void Engine::finishRecordingResume(){
         stop("Could not reproduce the saved recording position. The macro was kept.");return;
     }
     auto source=macro;
+    truncateDraws(source.draws,m_drawCursor);
     auto path=selected;
     auto origin=m_runStart;
     if(!source.origin){
@@ -651,6 +702,7 @@ void Engine::input(bool down,int button,PlayerObject* p){
     m_recorder.add(event);
 }
 void Engine::resetObserved(){
+    m_playInitialDraws=false;
     m_resetting=true;
     m_checkpointRequested=false;
     m_cbfRecording.reset();m_cbfPending.clear();m_cbfBoundaryInputs.clear();m_endpointTime.reset();
@@ -662,6 +714,18 @@ void Engine::resetObserved(){
     if(recording){
         if(auto checkpoint=m_loadedPractice.lock())checkpointLoaded(layer,checkpoint.data());
         m_loadedPractice=nullptr;
+        if(frame()==m_recorder.macro.first){
+            m_drawCursor=drawsBefore(m_recorder.macro.draws,m_recorder.macro.first);
+            if(auto const& origin=m_recorder.macro.origin){
+                GameToolbox::fast_srand(origin->seed);
+                if(origin->levelSeeds){
+                    layer->m_randomSeed=origin->levelSeeds->random;
+                    layer->m_recordSeed=origin->levelSeeds->record;
+                    layer->m_replayRandSeed=origin->levelSeeds->replay;
+                }
+            }
+        }
+        truncateDraws(m_recorder.macro.draws,m_drawCursor);
         m_recorder.rewind();m_inTick=false;
         m_lastLiveFrame=frame();
         if(frame()<m_recorder.macro.first){
@@ -773,11 +837,14 @@ Result<> Engine::start(bool replayOnly,bool debugStart){
         log::info("FWC CBF route (Replay and Run): timestamped PlayerObject substeps; source CBF {}, {} / {} source events have non-tick-start phases",macro.cbf,std::count_if(macro.inputs.begin(),macro.inputs.end(),[](auto const& e){return e.phase!=InputPhase::TickStart;}),macro.inputs.size());
     }
     if(!layer->m_isPracticeMode)layer->togglePracticeMode(true);
-    if(replayOnly){auto origin=restoreMacroOrigin();if(!origin){m_runStart=nullptr;restoreSettings();return origin;}}
+    bool hasInitialDraws=std::any_of(macro.draws.begin(),macro.draws.end(),[](auto const& row){
+        return !row.second.empty()&&row.second.front().frame==-1;
+    });
+    if(replayOnly||(hasInitialDraws&&frame()==macro.first)){auto origin=restoreMacroOrigin();if(!origin){m_runStart=nullptr;restoreSettings();return origin;}}
     if(cfg.optimize&&!replayOnly){auto origin=rewindOptimizeOrigin();if(!origin){restoreSettings();return origin;}m_auditReferences=false;}
     m_frame=frame();m_input=0;
-    if(m_frame==macro.first)m_startSeed=GameToolbox::getfast_srand();
-    if(!replayOnly&&macro.first>0)for(auto* point:CCArrayExt<CheckpointObject*>(layer->m_checkpointArray))if(point&&std::llround(point->m_gameState.m_levelTime*TPS)==macro.first){m_runStart=point;break;}
+    startRandomPlayback(m_frame);
+    if(!replayOnly&&!m_runStart&&macro.first>0)for(auto* point:CCArrayExt<CheckpointObject*>(layer->m_checkpointArray))if(point&&std::llround(point->m_gameState.m_levelTime*TPS)==macro.first){m_runStart=point;break;}
     running=!replayOnly;replaying=replayOnly;debug=!replayOnly&&(debugStart||Mod::get()->getSettingValue<bool>("debug"));
     m_evidence={};m_completion.reset();m_simulatingTick=false;
     layer->m_hasCompletedLevel=false;layer->m_levelEndAnimationStarted=false;
@@ -793,6 +860,10 @@ Result<> Engine::start(bool replayOnly,bool debugStart){
         if(m_frame==macro.first&&macro.initialButtons)applyButtons(player,(*macro.initialButtons)[p]);
     }
     m_progressiveReplayMarkers=replayOnly;
+    // Unloaded profiles also have one empty result slot per input.
+    m_replayHasWindows=replayOnly&&std::any_of(profile.results.begin(),profile.results.end(),[&](auto const& row){
+        return visibleMeasurement(row,profile.config.radius);
+    });
     if(replayOnly){m_replayStatisticsFinished.reset();m_replayFeedback.clear();m_replayStatistics.reset(macro.inputs.size());m_phase=Phase::Advance;buildSchedule(false);status=useCbf?"Replaying CBF macro (legacy route enabled)":"Replaying no-CBF macro (CBF OFF, all modes)";}
     else {
         if(cfg.optimize){auto begun=beginOptimize();if(!begun)return begun;}
@@ -847,7 +918,7 @@ void Engine::stop(std::string const& why){
     if(layer&&!currentLayer()){detach(layer);return;}
     if(recording)stopRecording();
     if(m_optimize){m_optimize->trace["stop-reason"]=why;m_optimize->trace["finished"]=m_optimize->committed.optimization&&m_optimize->committed.optimization->finished;}
-    if(replaying&&currentLayer()&&layer->m_isPracticeMode&&!m_resetting&&!m_internalReset)m_replayStatisticsFinished=m_replayStatistics.snapshot(profile.config);
+    if(replaying&&m_replayHasWindows&&currentLayer()&&layer->m_isPracticeMode&&!m_resetting&&!m_internalReset)m_replayStatisticsFinished=m_replayStatistics.snapshot(profile.config);
     bool returnedToStart=false;
     if(m_optimize&&m_optimizeOrigin.checkpoint&&!m_inTick&&!m_simulatingTick&&!m_internalReset&&currentLayer()){
         returnedToStart=restoreOptimizeOrigin();
@@ -915,7 +986,7 @@ bool Engine::capture(){
     for(int i=0;i<2;++i)if((i==0||layer->m_gameState.m_isDualMode)&&!players[i].dashSprites.valid()){
         log::error("FWC checkpoint cannot capture unsupported dash rotation at f{} P{}",m_frame,i+1);return false;
     }
-    TrialLayer<PlayLayer> level;level.capture(layer);
+    TrialLayer<PlayLayer> level;level.capture(layer);level.draws=m_drawCursor;
     auto* cp=layer->createCheckpoint();if(!cp)return false;
     cp->retain();storePracticeCheckpoint(layer,cp);
     // m_lastSavedCheckpoint is GD's retained StartPos snapshot, not the tail
@@ -982,7 +1053,7 @@ bool Engine::restore(){
     m_internalReset=true;layer->resetLevel();m_internalReset=false;
     if(restoreGeneration!=sessionGeneration()||!currentLayer())return false;
     if(checkpointOrder)restoreCheckpointOrder(layer->m_checkpointArray,*checkpointOrder);
-    m_anchor.level.restore(layer);
+    m_anchor.level.restore(layer);m_drawCursor=m_anchor.level.draws;
     if(layer->m_gameState.m_levelTime!=m_anchor.level.state.m_levelTime||layer->m_gameState.m_totalTime!=m_anchor.level.state.m_totalTime){
         log::error("FWC checkpoint clock restore changed the saved physics phase");return false;
     }
@@ -1479,7 +1550,7 @@ bool Engine::schedulerTransition(){
         if(m_freshAnchor){
             // Checkpoint marker creation can consume RNG or touch caches.
             // Reapply the pre-placement values without resetting the world.
-            m_anchor.level.restore(layer);m_anchor.items.restore(layer->m_effectManager);
+            m_anchor.level.restore(layer);m_drawCursor=m_anchor.level.draws;m_anchor.items.restore(layer->m_effectManager);
             for(int i=0;i<2;++i)if(auto* player=i?layer->m_player2:layer->m_player1)if(!restorePlayerState(player,m_anchor.players[i])&&(i==0||layer->m_gameState.m_isDualMode)){stop("Fresh checkpoint dash rotation restore failed; unfinished input discarded");return true;}
             GameToolbox::fast_srand(m_anchor.seed);layer->m_extraDelta=m_anchor.extraDelta;
         }
@@ -1790,11 +1861,12 @@ void Engine::publishEditorWindows(bool onlyCurrent){
     EditorWindows::get().remember(m_sceneOverlayKey,m_optimize?m_optimize->committed:macro,profile,onlyCurrent);
 }
 void Engine::updateStatisticsVisibility(){
-    bool visible=currentLayer()&&layer->m_isPracticeMode&&(replaying?!profile.results.empty():m_replayStatisticsFinished.has_value())&&!m_resumeRecording;
+    bool visible=currentLayer()&&layer->m_isPracticeMode&&(replaying?m_replayHasWindows:m_replayStatisticsFinished.has_value())&&!m_resumeRecording;
     if(auto node=m_statistics.lock())node->setVisible(visible);
     else if(visible)refreshStatistics();
 }
 void Engine::clearReplayStatistics(){
+    m_replayHasWindows=false;
     m_replayStatisticsFinished.reset();
     m_replayFeedback.clear();advanceReplayFeedback(0);
     m_replayStatistics.reset(m_progressiveReplayMarkers?macro.inputs.size():0);
@@ -1856,7 +1928,7 @@ void Engine::refreshReplayFeedback(){
     if(!frames||!milliseconds)return;
     if(auto value=m_replayFeedback.framePulse.frames){
         auto rgb=windowStyle(*value).color;
-        static_cast<OutlinedLabel*>(frames.data())->setString(formatDecimal(*value,int(Mod::get()->getSettingValue<int64_t>("marker-decimals")))+" frames");
+        static_cast<OutlinedLabel*>(frames.data())->setString(formatDecimal(*value,profile.config.wholeFrames()?0:int(Mod::get()->getSettingValue<int64_t>("marker-decimals")))+" frames");
         frames->setColor({rgb[0],rgb[1],rgb[2]});
     }
     if(auto value=m_replayFeedback.msPulse.frames)static_cast<OutlinedLabel*>(milliseconds.data())->setString(replayMillisecondsLabel(*value));
